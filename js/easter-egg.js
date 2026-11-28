@@ -15,6 +15,7 @@
 (() => {
     const CONFIG = {
         threeUrl: 'https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js',
+        threeLoadTimeout: 12000,
         triggerSelector: '[data-easter-egg-trigger]',
         activationClicks: 5,
         activationWindow: 2500,
@@ -23,7 +24,8 @@
         maxDelta: 0.05,
         maxBursts: 12,
         maxMeteors: 24,
-        galaxyParticles: 55000
+        galaxyParticles: 55000,
+        burstReferenceFps: 60
     };
 
     const COLORS = {
@@ -51,6 +53,10 @@
     const randomColor = (colors) =>
         colors[Math.floor(Math.random() * colors.length)];
 
+    /* =========================================================
+       THREE.JS LOADER
+    ========================================================= */
+
     function loadThree() {
         if (!state.threePromise) {
             state.threePromise = import(CONFIG.threeUrl).catch((error) => {
@@ -59,8 +65,51 @@
             });
         }
 
-        return state.threePromise;
+        const loadingPromise = state.threePromise;
+
+        return new Promise((resolve, reject) => {
+            let settled = false;
+
+            const timeout = window.setTimeout(() => {
+                if (settled) {
+                    return;
+                }
+
+                settled = true;
+
+                reject(
+                    new Error(
+                        `Three.js loading timed out after ${CONFIG.threeLoadTimeout}ms.`
+                    )
+                );
+            }, CONFIG.threeLoadTimeout);
+
+            loadingPromise.then(
+                (THREE) => {
+                    if (settled) {
+                        return;
+                    }
+
+                    settled = true;
+                    clearTimeout(timeout);
+                    resolve(THREE);
+                },
+                (error) => {
+                    if (settled) {
+                        return;
+                    }
+
+                    settled = true;
+                    clearTimeout(timeout);
+                    reject(error);
+                }
+            );
+        });
     }
+
+    /* =========================================================
+       DOM HELPERS
+    ========================================================= */
 
     function createElement(tag, className, text) {
         const element = document.createElement(tag);
@@ -78,25 +127,33 @@
 
     function createExperienceShell() {
         const overlay = createElement('section', 'cosmic-experience');
+
         overlay.setAttribute('role', 'dialog');
         overlay.setAttribute('aria-modal', 'true');
-        overlay.setAttribute('aria-label', 'Immersive cosmic experience');
+        overlay.setAttribute(
+            'aria-label',
+            'Immersive cosmic experience'
+        );
+
         overlay.tabIndex = -1;
 
         const canvasHost = createElement('div', 'cosmic-scene');
 
         const heading = createElement('header', 'cosmic-heading');
+
         const eyebrow = createElement(
             'p',
             'cosmic-eyebrow',
             'HUFLIT ENGLISH HUB · SPECIAL EXPERIENCE'
         );
+
         const title = createElement('h2', 'cosmic-title');
         const description = createElement('p', 'cosmic-description');
 
         heading.append(eyebrow, title, description);
 
         const hud = createElement('div', 'cosmic-hud');
+
         const sceneLabel = createElement('span', 'cosmic-scene-label');
         const sceneHint = createElement('span', 'cosmic-scene-hint');
 
@@ -121,7 +178,11 @@
         speedSlider.max = '2';
         speedSlider.step = '0.05';
         speedSlider.value = '1';
-        speedSlider.setAttribute('aria-label', 'Animation speed');
+
+        speedSlider.setAttribute(
+            'aria-label',
+            'Animation speed'
+        );
 
         speedWrapper.append(speedLabel, speedSlider);
 
@@ -158,7 +219,11 @@
         );
 
         exitButton.type = 'button';
-        exitButton.setAttribute('aria-label', 'Close experience');
+
+        exitButton.setAttribute(
+            'aria-label',
+            'Close experience'
+        );
 
         controls.append(
             speedWrapper,
@@ -190,32 +255,56 @@
         };
     }
 
+    /* =========================================================
+       RESOURCE MANAGEMENT
+    ========================================================= */
+
     function createResourceManager() {
         const resources = new Set();
         let disposed = false;
 
+        function disposeResource(resource) {
+            if (!resource || !resources.has(resource)) {
+                return;
+            }
+
+            resources.delete(resource);
+
+            try {
+                resource.dispose?.();
+            } catch (error) {
+                console.warn(
+                    '[Cosmic] Resource disposal failed:',
+                    error
+                );
+            }
+        }
+
         return {
             track(resource) {
-                if (resource && !disposed) {
-                    resources.add(resource);
+                if (!resource) {
+                    return resource;
                 }
+
+                if (disposed) {
+                    try {
+                        resource.dispose?.();
+                    } catch (error) {
+                        console.warn(
+                            '[Cosmic] Late resource disposal failed:',
+                            error
+                        );
+                    }
+
+                    return resource;
+                }
+
+                resources.add(resource);
 
                 return resource;
             },
 
-            dispose(resource) {
-                if (!resource || !resources.has(resource)) {
-                    return;
-                }
-
-                resources.delete(resource);
-
-                try {
-                    resource.dispose?.();
-                } catch (error) {
-                    console.warn('[Cosmic] Resource disposal failed:', error);
-                }
-            },
+            dispose: disposeResource,
 
             disposeAll() {
                 if (disposed) {
@@ -240,7 +329,7 @@
         };
     }
 
-    function createGeometry(THREE, manager, geometry) {
+    function createGeometry(manager, geometry) {
         return manager.track(geometry);
     }
 
@@ -248,33 +337,55 @@
         return manager.track(material);
     }
 
-    function createTexture(THREE, manager, canvas) {
-        const texture = new THREE.CanvasTexture(canvas);
-        texture.colorSpace = THREE.SRGBColorSpace;
-
+    function createTexture(manager, texture) {
         return manager.track(texture);
     }
 
-    function createCanvasTexture(THREE, manager, painter, width = 1024, height = 512) {
+    /* =========================================================
+       PROCEDURAL TEXTURES
+    ========================================================= */
+
+    function createCanvasTexture(
+        THREE,
+        manager,
+        painter,
+        width = 1024,
+        height = 512
+    ) {
         const canvas = document.createElement('canvas');
+
         canvas.width = width;
         canvas.height = height;
 
         const context = canvas.getContext('2d');
 
         if (!context) {
-            throw new Error('Canvas 2D context is unavailable.');
+            throw new Error(
+                'Canvas 2D context is unavailable.'
+            );
         }
 
         painter(context, width, height);
 
-        return createTexture(THREE, manager, canvas);
+        const texture = new THREE.CanvasTexture(canvas);
+
+        texture.colorSpace = THREE.SRGBColorSpace;
+
+        return createTexture(manager, texture);
     }
 
-    function createNoiseTexture(THREE, manager, options = {}) {
+    function createNoiseTexture(
+        THREE,
+        manager,
+        options = {}
+    ) {
         const {
             base = '#182c55',
-            colors = ['#4b8cbd', '#73b9d8', '#d0e8e8'],
+            colors = [
+                '#4b8cbd',
+                '#73b9d8',
+                '#d0e8e8'
+            ],
             width = 1024,
             height = 512,
             density = 1500
@@ -285,7 +396,13 @@
             manager,
             (context, canvasWidth, canvasHeight) => {
                 context.fillStyle = base;
-                context.fillRect(0, 0, canvasWidth, canvasHeight);
+
+                context.fillRect(
+                    0,
+                    0,
+                    canvasWidth,
+                    canvasHeight
+                );
 
                 for (let i = 0; i < density; i += 1) {
                     const x = Math.random() * canvasWidth;
@@ -294,7 +411,9 @@
 
                     context.globalAlpha = random(0.025, 0.2);
                     context.fillStyle = randomColor(colors);
+
                     context.beginPath();
+
                     context.ellipse(
                         x,
                         y,
@@ -304,17 +423,29 @@
                         0,
                         Math.PI * 2
                     );
+
                     context.fill();
                 }
 
                 context.globalAlpha = 1;
 
-                for (let i = 0; i < density / 3; i += 1) {
+                for (
+                    let i = 0;
+                    i < density / 3;
+                    i += 1
+                ) {
                     const x = Math.random() * canvasWidth;
                     const y = Math.random() * canvasHeight;
 
-                    context.fillStyle = `rgba(255,255,255,${random(0.02, 0.13)})`;
-                    context.fillRect(x, y, random(1, 3), random(1, 3));
+                    context.fillStyle =
+                        `rgba(255,255,255,${random(0.02, 0.13)})`;
+
+                    context.fillRect(
+                        x,
+                        y,
+                        random(1, 3),
+                        random(1, 3)
+                    );
                 }
             },
             width,
@@ -322,51 +453,95 @@
         );
     }
 
-    function createPlanetTexture(THREE, manager, type) {
+    function createPlanetTexture(
+        THREE,
+        manager,
+        type
+    ) {
         const palettes = {
             mercury: {
                 base: '#514d49',
-                colors: ['#827b70', '#aaa092', '#292a2b']
+                colors: [
+                    '#827b70',
+                    '#aaa092',
+                    '#292a2b'
+                ]
             },
             venus: {
                 base: '#a66c36',
-                colors: ['#e9bd79', '#f2d39a', '#9d522c']
+                colors: [
+                    '#e9bd79',
+                    '#f2d39a',
+                    '#9d522c'
+                ]
             },
             earth: {
                 base: '#174a83',
-                colors: ['#2c8c56', '#8cbf70', '#d4e6d1']
+                colors: [
+                    '#2c8c56',
+                    '#8cbf70',
+                    '#d4e6d1'
+                ]
             },
             mars: {
                 base: '#a7472d',
-                colors: ['#d77a4a', '#6d2c21', '#e9a06c']
+                colors: [
+                    '#d77a4a',
+                    '#6d2c21',
+                    '#e9a06c'
+                ]
             },
             jupiter: {
                 base: '#b58a65',
-                colors: ['#e5c6a1', '#8b5139', '#f0d8b8']
+                colors: [
+                    '#e5c6a1',
+                    '#8b5139',
+                    '#f0d8b8'
+                ]
             },
             saturn: {
                 base: '#b49a69',
-                colors: ['#ead6a4', '#917a51', '#d7bd87']
+                colors: [
+                    '#ead6a4',
+                    '#917a51',
+                    '#d7bd87'
+                ]
             },
             uranus: {
                 base: '#5b9ca8',
-                colors: ['#8bd0d6', '#b0e2dc', '#477b96']
+                colors: [
+                    '#8bd0d6',
+                    '#b0e2dc',
+                    '#477b96'
+                ]
             },
             neptune: {
                 base: '#174b9b',
-                colors: ['#3677d1', '#75a6e5', '#102d75']
+                colors: [
+                    '#3677d1',
+                    '#75a6e5',
+                    '#102d75'
+                ]
             }
         };
 
         const palette = palettes[type] || palettes.earth;
 
-        return createNoiseTexture(THREE, manager, {
-            ...palette,
-            density: type === 'earth' ? 2800 : 1800
-        });
+        return createNoiseTexture(
+            THREE,
+            manager,
+            {
+                ...palette,
+                density: type === 'earth' ? 2800 : 1800
+            }
+        );
     }
 
-    function createGlowTexture(THREE, manager, color = '#ffffff') {
+    function createGlowTexture(
+        THREE,
+        manager,
+        color = '#ffffff'
+    ) {
         return createCanvasTexture(
             THREE,
             manager,
@@ -382,22 +557,44 @@
 
                 gradient.addColorStop(0, color);
                 gradient.addColorStop(0.12, color);
-                gradient.addColorStop(0.35, 'rgba(255,255,255,0.25)');
-                gradient.addColorStop(1, 'rgba(255,255,255,0)');
+                gradient.addColorStop(
+                    0.35,
+                    'rgba(255,255,255,0.25)'
+                );
+                gradient.addColorStop(
+                    1,
+                    'rgba(255,255,255,0)'
+                );
 
                 context.fillStyle = gradient;
-                context.fillRect(0, 0, width, height);
+
+                context.fillRect(
+                    0,
+                    0,
+                    width,
+                    height
+                );
             },
             256,
             256
         );
     }
 
-    function createGlow(THREE, manager, color, size, opacity = 0.5) {
+    function createGlow(
+        THREE,
+        manager,
+        color,
+        size,
+        opacity = 0.5
+    ) {
         const material = createMaterial(
             manager,
             new THREE.SpriteMaterial({
-                map: createGlowTexture(THREE, manager, color),
+                map: createGlowTexture(
+                    THREE,
+                    manager,
+                    color
+                ),
                 color: COLORS.white,
                 transparent: true,
                 opacity,
@@ -407,14 +604,26 @@
         );
 
         const sprite = new THREE.Sprite(material);
+
         sprite.scale.set(size, size, 1);
 
         return sprite;
     }
 
-    function createStarfield(THREE, manager, scene, count = 9000, radius = 180) {
+    /* =========================================================
+       STARFIELD
+    ========================================================= */
+
+    function createStarfield(
+        THREE,
+        manager,
+        scene,
+        count = 9000,
+        radius = 180
+    ) {
         const positions = new Float32Array(count * 3);
         const colors = new Float32Array(count * 3);
+
         const colorPalette = [
             new THREE.Color('#ffffff'),
             new THREE.Color('#b9d9ff'),
@@ -428,9 +637,14 @@
             const theta = Math.random() * Math.PI * 2;
             const phi = Math.acos(random(-1, 1));
 
-            positions[index] = radius * Math.sin(phi) * Math.cos(theta);
-            positions[index + 1] = radius * Math.cos(phi);
-            positions[index + 2] = radius * Math.sin(phi) * Math.sin(theta);
+            positions[index] =
+                radius * Math.sin(phi) * Math.cos(theta);
+
+            positions[index + 1] =
+                radius * Math.cos(phi);
+
+            positions[index + 2] =
+                radius * Math.sin(phi) * Math.sin(theta);
 
             const color = randomColor(colorPalette);
 
@@ -440,7 +654,6 @@
         }
 
         const geometry = createGeometry(
-            THREE,
             manager,
             new THREE.BufferGeometry()
         );
@@ -467,27 +680,43 @@
             })
         );
 
-        const stars = new THREE.Points(geometry, material);
+        const stars = new THREE.Points(
+            geometry,
+            material
+        );
+
         scene.add(stars);
 
         return stars;
     }
 
-    function createOrbit(THREE, manager, radius, color = 0x526b91) {
-        const geometry = createGeometry(
-            THREE,
-            manager,
-            new THREE.BufferGeometry().setFromPoints(
-                Array.from({ length: 181 }, (_, index) => {
-                    const angle = (index / 180) * Math.PI * 2;
+    /* =========================================================
+       SOLAR SYSTEM
+    ========================================================= */
 
-                    return new THREE.Vector3(
-                        Math.cos(angle) * radius,
-                        0,
-                        Math.sin(angle) * radius
-                    );
-                })
-            )
+    function createOrbit(
+        THREE,
+        manager,
+        radius,
+        color = 0x526b91
+    ) {
+        const points = Array.from(
+            { length: 181 },
+            (_, index) => {
+                const angle =
+                    (index / 180) * Math.PI * 2;
+
+                return new THREE.Vector3(
+                    Math.cos(angle) * radius,
+                    0,
+                    Math.sin(angle) * radius
+                );
+            }
+        );
+
+        const geometry = createGeometry(
+            manager,
+            new THREE.BufferGeometry().setFromPoints(points)
         );
 
         const material = createMaterial(
@@ -499,14 +728,20 @@
             })
         );
 
-        return new THREE.LineLoop(geometry, material);
+        return new THREE.LineLoop(
+            geometry,
+            material
+        );
     }
 
-    function createSun(THREE, manager, scene) {
+    function createSun(
+        THREE,
+        manager,
+        scene
+    ) {
         const group = new THREE.Group();
 
         const geometry = createGeometry(
-            THREE,
             manager,
             new THREE.SphereGeometry(3.8, 96, 96)
         );
@@ -518,7 +753,11 @@
             })
         );
 
-        const sun = new THREE.Mesh(geometry, material);
+        const sun = new THREE.Mesh(
+            geometry,
+            material
+        );
+
         group.add(sun);
 
         const corona = createGlow(
@@ -541,9 +780,14 @@
 
         group.add(innerGlow);
 
-        const pointLight = new THREE.PointLight(0xffd39b, 170, 180, 1.4);
-        group.add(pointLight);
+        const pointLight = new THREE.PointLight(
+            0xffd39b,
+            170,
+            180,
+            1.4
+        );
 
+        group.add(pointLight);
         scene.add(group);
 
         return {
@@ -555,11 +799,21 @@
         };
     }
 
-    function createRing(THREE, manager, innerRadius, outerRadius, color, opacity) {
+    function createRing(
+        THREE,
+        manager,
+        innerRadius,
+        outerRadius,
+        color,
+        opacity
+    ) {
         const geometry = createGeometry(
-            THREE,
             manager,
-            new THREE.RingGeometry(innerRadius, outerRadius, 160)
+            new THREE.RingGeometry(
+                innerRadius,
+                outerRadius,
+                160
+            )
         );
 
         const material = createMaterial(
@@ -573,18 +827,27 @@
             })
         );
 
-        const ring = new THREE.Mesh(geometry, material);
+        const ring = new THREE.Mesh(
+            geometry,
+            material
+        );
+
         ring.rotation.x = Math.PI / 2.2;
 
         return ring;
     }
 
-    function createAsteroidBelt(THREE, manager, scene) {
+    function createAsteroidBelt(
+        THREE,
+        manager,
+        scene
+    ) {
         const count = 3200;
+
         const positions = new Float32Array(count * 3);
         const colors = new Float32Array(count * 3);
 
-        const colorPalette = [
+        const palette = [
             new THREE.Color('#a99a85'),
             new THREE.Color('#d0b99b'),
             new THREE.Color('#777b87')
@@ -595,11 +858,16 @@
             const radius = random(19, 25);
             const index = i * 3;
 
-            positions[index] = Math.cos(angle) * radius;
-            positions[index + 1] = random(-0.5, 0.5);
-            positions[index + 2] = Math.sin(angle) * radius;
+            positions[index] =
+                Math.cos(angle) * radius;
 
-            const color = randomColor(colorPalette);
+            positions[index + 1] =
+                random(-0.5, 0.5);
+
+            positions[index + 2] =
+                Math.sin(angle) * radius;
+
+            const color = randomColor(palette);
 
             colors[index] = color.r;
             colors[index + 1] = color.g;
@@ -607,7 +875,6 @@
         }
 
         const geometry = createGeometry(
-            THREE,
             manager,
             new THREE.BufferGeometry()
         );
@@ -633,13 +900,21 @@
             })
         );
 
-        const belt = new THREE.Points(geometry, material);
+        const belt = new THREE.Points(
+            geometry,
+            material
+        );
+
         scene.add(belt);
 
         return belt;
     }
 
-    function createSolarSystem(THREE, manager, scene, world) {
+    function createSolarSystem(
+        THREE,
+        manager,
+        world
+    ) {
         const solar = {
             planets: [],
             orbits: [],
@@ -647,7 +922,11 @@
             sun: null
         };
 
-        solar.sun = createSun(THREE, manager, world);
+        solar.sun = createSun(
+            THREE,
+            manager,
+            world
+        );
 
         const planetData = [
             {
@@ -721,12 +1000,16 @@
 
         planetData.forEach((data, index) => {
             const orbitGroup = new THREE.Group();
+
             world.add(orbitGroup);
 
             const geometry = createGeometry(
-                THREE,
                 manager,
-                new THREE.SphereGeometry(data.radius, 64, 64)
+                new THREE.SphereGeometry(
+                    data.radius,
+                    64,
+                    64
+                )
             );
 
             const texture = createPlanetTexture(
@@ -744,14 +1027,17 @@
                 })
             );
 
-            const planet = new THREE.Mesh(geometry, material);
+            const planet = new THREE.Mesh(
+                geometry,
+                material
+            );
+
             planet.position.x = data.orbit;
 
             orbitGroup.add(planet);
 
             if (data.atmosphere) {
                 const atmosphereGeometry = createGeometry(
-                    THREE,
                     manager,
                     new THREE.SphereGeometry(
                         data.radius * 1.09,
@@ -791,7 +1077,6 @@
                 );
 
                 const cloudGeometry = createGeometry(
-                    THREE,
                     manager,
                     new THREE.SphereGeometry(
                         data.radius * 1.025,
@@ -806,32 +1091,35 @@
                 );
 
                 planet.add(clouds);
+
                 planet.userData.clouds = clouds;
             }
 
             if (data.ring) {
-                const ring = createRing(
-                    THREE,
-                    manager,
-                    data.radius * 1.35,
-                    data.radius * 2.15,
-                    index === 5 ? 0xcbb58a : 0x8fc4cc,
-                    index === 5 ? 0.72 : 0.32
-                );
-
-                planet.add(ring);
-
-                if (index === 5) {
-                    const secondRing = createRing(
+                planet.add(
+                    createRing(
                         THREE,
                         manager,
-                        data.radius * 1.55,
-                        data.radius * 1.8,
-                        0xf1dfbd,
-                        0.5
-                    );
+                        data.radius * 1.35,
+                        data.radius * 2.15,
+                        index === 5
+                            ? 0xcbb58a
+                            : 0x8fc4cc,
+                        index === 5 ? 0.72 : 0.32
+                    )
+                );
 
-                    planet.add(secondRing);
+                if (index === 5) {
+                    planet.add(
+                        createRing(
+                            THREE,
+                            manager,
+                            data.radius * 1.55,
+                            data.radius * 1.8,
+                            0xf1dfbd,
+                            0.5
+                        )
+                    );
                 }
             }
 
@@ -839,10 +1127,13 @@
                 THREE,
                 manager,
                 data.orbit,
-                index % 2 === 0 ? 0x637ca4 : 0x425c85
+                index % 2 === 0
+                    ? 0x637ca4
+                    : 0x425c85
             );
 
             world.add(orbit);
+
             solar.orbits.push(orbit);
 
             solar.planets.push({
@@ -859,14 +1150,27 @@
             world
         );
 
-        const ambient = new THREE.AmbientLight(0x7186b5, 1.3);
-        world.add(ambient);
+        world.add(
+            new THREE.AmbientLight(
+                0x7186b5,
+                1.3
+            )
+        );
 
         return solar;
     }
 
-    function createGalaxy(THREE, manager, scene, world) {
+    /* =========================================================
+       SPIRAL GALAXY
+    ========================================================= */
+
+    function createGalaxy(
+        THREE,
+        manager,
+        world
+    ) {
         const count = CONFIG.galaxyParticles;
+
         const positions = new Float32Array(count * 3);
         const colors = new Float32Array(count * 3);
         const sizes = new Float32Array(count);
@@ -883,13 +1187,19 @@
 
         for (let i = 0; i < count; i += 1) {
             const arm = i % arms;
-            const distance = Math.pow(Math.random(), 0.65) * 34;
+
+            const distance =
+                Math.pow(Math.random(), 0.65) * 34;
+
             const angle =
                 (arm / arms) * Math.PI * 2 +
                 distance * 0.21 +
                 random(-0.32, 0.32);
 
-            const spread = Math.pow(distance / 34, 0.8);
+            const spread = Math.pow(
+                distance / 34,
+                0.8
+            );
 
             const index = i * 3;
 
@@ -908,15 +1218,19 @@
 
             const distanceFactor = 1 - distance / 50;
 
-            colors[index] = color.r * distanceFactor;
-            colors[index + 1] = color.g * distanceFactor;
-            colors[index + 2] = color.b * distanceFactor;
+            colors[index] =
+                color.r * distanceFactor;
+
+            colors[index + 1] =
+                color.g * distanceFactor;
+
+            colors[index + 2] =
+                color.b * distanceFactor;
 
             sizes[i] = random(0.35, 1.8);
         }
 
         const geometry = createGeometry(
-            THREE,
             manager,
             new THREE.BufferGeometry()
         );
@@ -942,6 +1256,7 @@
                 transparent: true,
                 depthWrite: false,
                 blending: THREE.AdditiveBlending,
+
                 vertexShader: `
                     attribute float aSize;
                     varying vec3 vColor;
@@ -949,7 +1264,9 @@
                     void main() {
                         vColor = color;
 
-                        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+                        vec4 mvPosition =
+                            modelViewMatrix *
+                            vec4(position, 1.0);
 
                         gl_PointSize = clamp(
                             aSize * (240.0 / -mvPosition.z),
@@ -957,15 +1274,20 @@
                             8.0
                         );
 
-                        gl_Position = projectionMatrix * mvPosition;
+                        gl_Position =
+                            projectionMatrix * mvPosition;
                     }
                 `,
+
                 fragmentShader: `
                     varying vec3 vColor;
 
                     void main() {
-                        vec2 centered = gl_PointCoord - vec2(0.5);
-                        float distanceFromCenter = length(centered);
+                        vec2 centered =
+                            gl_PointCoord - vec2(0.5);
+
+                        float distanceFromCenter =
+                            length(centered);
 
                         if (distanceFromCenter > 0.5) {
                             discard;
@@ -983,17 +1305,25 @@
                         );
                     }
                 `,
+
                 vertexColors: true
             })
         );
 
-        const particles = new THREE.Points(geometry, material);
+        const particles = new THREE.Points(
+            geometry,
+            material
+        );
+
         world.add(particles);
 
         const coreGeometry = createGeometry(
-            THREE,
             manager,
-            new THREE.SphereGeometry(2.2, 64, 64)
+            new THREE.SphereGeometry(
+                2.2,
+                64,
+                64
+            )
         );
 
         const coreMaterial = createMaterial(
@@ -1003,7 +1333,11 @@
             })
         );
 
-        const core = new THREE.Mesh(coreGeometry, coreMaterial);
+        const core = new THREE.Mesh(
+            coreGeometry,
+            coreMaterial
+        );
+
         world.add(core);
 
         const coreGlow = createGlow(
@@ -1044,7 +1378,11 @@
                 random(0.08, 0.22)
             );
 
-            const angle = random(0, Math.PI * 2);
+            const angle = random(
+                0,
+                Math.PI * 2
+            );
+
             const distance = random(10, 32);
 
             glow.position.set(
@@ -1054,11 +1392,15 @@
             );
 
             world.add(glow);
+
             nebulae.push(glow);
         }
 
         const dustCount = 12000;
-        const dustPositions = new Float32Array(dustCount * 3);
+
+        const dustPositions = new Float32Array(
+            dustCount * 3
+        );
 
         for (let i = 0; i < dustCount; i += 1) {
             const index = i * 3;
@@ -1069,14 +1411,16 @@
         }
 
         const dustGeometry = createGeometry(
-            THREE,
             manager,
             new THREE.BufferGeometry()
         );
 
         dustGeometry.setAttribute(
             'position',
-            new THREE.BufferAttribute(dustPositions, 3)
+            new THREE.BufferAttribute(
+                dustPositions,
+                3
+            )
         );
 
         const dustMaterial = createMaterial(
@@ -1090,7 +1434,11 @@
             })
         );
 
-        const dust = new THREE.Points(dustGeometry, dustMaterial);
+        const dust = new THREE.Points(
+            dustGeometry,
+            dustMaterial
+        );
+
         world.add(dust);
 
         return {
@@ -1103,23 +1451,35 @@
         };
     }
 
-    function createMeteorTrail(THREE, manager) {
+    /* =========================================================
+       METEOR SHOWER
+    ========================================================= */
+
+    function createMeteorTrail(
+        THREE,
+        manager
+    ) {
         const positions = new Float32Array(6);
 
         const geometry = createGeometry(
-            THREE,
             manager,
             new THREE.BufferGeometry()
         );
 
-        const positionAttribute = new THREE.BufferAttribute(
-            positions,
-            3
+        const positionAttribute =
+            new THREE.BufferAttribute(
+                positions,
+                3
+            );
+
+        positionAttribute.setUsage(
+            THREE.DynamicDrawUsage
         );
 
-        positionAttribute.setUsage(THREE.DynamicDrawUsage);
-
-        geometry.setAttribute('position', positionAttribute);
+        geometry.setAttribute(
+            'position',
+            positionAttribute
+        );
 
         const material = createMaterial(
             manager,
@@ -1132,23 +1492,31 @@
             })
         );
 
-        const line = new THREE.Line(geometry, material);
-
         return {
-            line,
+            line: new THREE.Line(
+                geometry,
+                material
+            ),
             positions,
             positionAttribute
         };
     }
 
-    function createMeteor(THREE, manager, scene, options = {}) {
+    function createMeteor(
+        THREE,
+        manager,
+        scene,
+        options = {}
+    ) {
         const group = new THREE.Group();
 
-        const length = options.length || random(5, 10);
-        const speed = options.speed || random(0.16, 0.34);
+        const length =
+            options.length || random(5, 10);
+
+        const speed =
+            options.speed || random(0.16, 0.34);
 
         const headGeometry = createGeometry(
-            THREE,
             manager,
             new THREE.SphereGeometry(
                 options.size || random(0.09, 0.17),
@@ -1164,7 +1532,11 @@
             })
         );
 
-        const head = new THREE.Mesh(headGeometry, headMaterial);
+        const head = new THREE.Mesh(
+            headGeometry,
+            headMaterial
+        );
+
         group.add(head);
 
         const glow = createGlow(
@@ -1177,7 +1549,11 @@
 
         group.add(glow);
 
-        const trail = createMeteorTrail(THREE, manager);
+        const trail = createMeteorTrail(
+            THREE,
+            manager
+        );
+
         group.add(trail.line);
 
         const start = new THREE.Vector3(
@@ -1216,7 +1592,7 @@
         };
     }
 
-    function updateMeteorTrail(THREE, meteor) {
+    function updateMeteorTrail(meteor) {
         const headPosition = meteor.head.position;
 
         meteor.trail.positions[0] = headPosition.x;
@@ -1224,55 +1600,85 @@
         meteor.trail.positions[2] = headPosition.z;
 
         meteor.trail.positions[3] =
-            headPosition.x - meteor.direction.x * meteor.length;
+            headPosition.x -
+            meteor.direction.x * meteor.length;
 
         meteor.trail.positions[4] =
-            headPosition.y - meteor.direction.y * meteor.length;
+            headPosition.y -
+            meteor.direction.y * meteor.length;
 
         meteor.trail.positions[5] =
-            headPosition.z - meteor.direction.z * meteor.length;
+            headPosition.z -
+            meteor.direction.z * meteor.length;
 
         meteor.trail.positionAttribute.needsUpdate = true;
     }
 
-    function createMeteorShower(THREE, manager, scene) {
+    function createMeteorShower(
+        THREE,
+        manager,
+        scene
+    ) {
         const meteors = [];
         const bursts = [];
 
-
-        const ambient = new THREE.AmbientLight(0x8099c7, 1.1);
-        scene.add(ambient);
+        scene.add(
+            new THREE.AmbientLight(
+                0x8099c7,
+                1.1
+            )
+        );
 
         for (let i = 0; i < 14; i += 1) {
             meteors.push(
-                createMeteor(THREE, manager, scene)
+                createMeteor(
+                    THREE,
+                    manager,
+                    scene
+                )
             );
         }
 
         function spawnMeteor(options = {}) {
-            if (meteors.length >= CONFIG.maxMeteors) {
+            if (
+                meteors.length >= CONFIG.maxMeteors
+            ) {
                 return;
             }
 
             meteors.push(
-                createMeteor(THREE, manager, scene, options)
+                createMeteor(
+                    THREE,
+                    manager,
+                    scene,
+                    options
+                )
             );
         }
 
         function createBurst(position) {
-if (bursts.length >= CONFIG.maxBursts) {
-    const oldest = bursts.shift();
+            if (bursts.length >= CONFIG.maxBursts) {
+                const oldest = bursts.shift();
 
-    if (oldest) {
-        scene.remove(oldest.points);
+                if (oldest) {
+                    scene.remove(oldest.points);
 
-        manager.dispose(oldest.points.geometry);
-        manager.dispose(oldest.points.material);
-    }
-}
+                    manager.dispose(
+                        oldest.points.geometry
+                    );
+
+                    manager.dispose(
+                        oldest.points.material
+                    );
+                }
+            }
 
             const count = 28;
-            const positions = new Float32Array(count * 3);
+
+            const positions = new Float32Array(
+                count * 3
+            );
+
             const velocities = [];
 
             for (let i = 0; i < count; i += 1) {
@@ -1287,19 +1693,25 @@ if (bursts.length >= CONFIG.maxBursts) {
                         random(-1, 1),
                         random(-1, 1),
                         random(-1, 1)
-                    ).normalize().multiplyScalar(random(0.04, 0.16))
+                    )
+                        .normalize()
+                        .multiplyScalar(
+                            random(0.04, 0.16)
+                        )
                 );
             }
 
             const geometry = createGeometry(
-                THREE,
                 manager,
                 new THREE.BufferGeometry()
             );
 
             geometry.setAttribute(
                 'position',
-                new THREE.BufferAttribute(positions, 3)
+                new THREE.BufferAttribute(
+                    positions,
+                    3
+                )
             );
 
             const material = createMaterial(
@@ -1318,7 +1730,11 @@ if (bursts.length >= CONFIG.maxBursts) {
                 })
             );
 
-            const points = new THREE.Points(geometry, material);
+            const points = new THREE.Points(
+                geometry,
+                material
+            );
+
             scene.add(points);
 
             bursts.push({
@@ -1337,24 +1753,53 @@ if (bursts.length >= CONFIG.maxBursts) {
             }
 
             scene.remove(meteor.group);
-            manager.dispose(meteor.head.geometry);
-            manager.dispose(meteor.head.material);
-            
-            manager.dispose(meteor.glow.material.map);
-            manager.dispose(meteor.glow.material);
-            
-            manager.dispose(meteor.trail.line.geometry);
-            manager.dispose(meteor.trail.line.material);
+
+            manager.dispose(
+                meteor.head.geometry
+            );
+
+            manager.dispose(
+                meteor.head.material
+            );
+
+            manager.dispose(
+                meteor.glow.material.map
+            );
+
+            manager.dispose(
+                meteor.glow.material
+            );
+
+            manager.dispose(
+                meteor.trail.line.geometry
+            );
+
+            manager.dispose(
+                meteor.trail.line.material
+            );
+
             meteors.splice(index, 1);
         }
 
-        function update(delta, elapsed) {
-            for (let i = meteors.length - 1; i >= 0; i -= 1) {
+        function update(delta) {
+            const referenceDelta =
+                delta * CONFIG.burstReferenceFps;
+
+            for (
+                let i = meteors.length - 1;
+                i >= 0;
+                i -= 1
+            ) {
                 const meteor = meteors[i];
 
-                meteor.progress += meteor.speed * delta;
+                meteor.progress +=
+                    meteor.speed * delta;
 
-                const progress = clamp(meteor.progress, 0, 1);
+                const progress = clamp(
+                    meteor.progress,
+                    0,
+                    1
+                );
 
                 meteor.group.position.lerpVectors(
                     meteor.start,
@@ -1364,67 +1809,131 @@ if (bursts.length >= CONFIG.maxBursts) {
 
                 meteor.head.position.set(0, 0, 0);
 
-                updateMeteorTrail(THREE, meteor);
+                updateMeteorTrail(meteor);
 
-                const fadeIn = clamp(progress * 8, 0, 1);
-                const fadeOut = clamp((1 - progress) * 7, 0, 1);
+                const fadeIn = clamp(
+                    progress * 8,
+                    0,
+                    1
+                );
+
+                const fadeOut = clamp(
+                    (1 - progress) * 7,
+                    0,
+                    1
+                );
 
                 meteor.trail.line.material.opacity =
                     Math.min(fadeIn, fadeOut) * 0.9;
 
                 if (progress >= 1) {
-                    createBurst(meteor.group.position);
+                    createBurst(
+                        meteor.group.position
+                    );
+
                     removeMeteor(i);
                 }
             }
 
-            if (meteors.length < 18 && Math.random() < delta * 2.2) {
+            if (
+                meteors.length < 18 &&
+                Math.random() < delta * 2.2
+            ) {
                 spawnMeteor();
             }
 
-            for (let i = bursts.length - 1; i >= 0; i -= 1) {
+            for (
+                let i = bursts.length - 1;
+                i >= 0;
+                i -= 1
+            ) {
                 const burst = bursts[i];
 
                 burst.age += delta;
 
                 const positionAttribute =
-                    burst.points.geometry.getAttribute('position');
+                    burst.points.geometry.getAttribute(
+                        'position'
+                    );
 
-                const positions = positionAttribute.array;
+                const positions =
+                    positionAttribute.array;
 
-                for (let particle = 0; particle < burst.velocities.length; particle += 1) {
+                for (
+                    let particle = 0;
+                    particle < burst.velocities.length;
+                    particle += 1
+                ) {
                     const index = particle * 3;
-                    const velocity = burst.velocities[particle];
 
-                    positions[index] += velocity.x;
-                    positions[index + 1] += velocity.y;
-                    positions[index + 2] += velocity.z;
+                    const velocity =
+                        burst.velocities[particle];
 
-                    velocity.multiplyScalar(0.985);
+                    /*
+                     * Convert legacy 60 FPS velocity
+                     * into frame-rate-independent movement.
+                     */
+                    positions[index] +=
+                        velocity.x * referenceDelta;
+
+                    positions[index + 1] +=
+                        velocity.y * referenceDelta;
+
+                    positions[index + 2] +=
+                        velocity.z * referenceDelta;
+
+                    /*
+                     * Exponential damping preserves the
+                     * same decay across different FPS.
+                     */
+                    velocity.multiplyScalar(
+                        Math.pow(
+                            0.985,
+                            referenceDelta
+                        )
+                    );
                 }
 
                 positionAttribute.needsUpdate = true;
 
-                burst.points.material.opacity =
-                    clamp(1 - burst.age / burst.lifetime, 0, 1);
+                burst.points.material.opacity = clamp(
+                    1 - burst.age / burst.lifetime,
+                    0,
+                    1
+                );
 
                 if (burst.age >= burst.lifetime) {
                     scene.remove(burst.points);
-                    manager.dispose(burst.points.geometry);
-                    manager.dispose(burst.points.material);
+
+                    manager.dispose(
+                        burst.points.geometry
+                    );
+
+                    manager.dispose(
+                        burst.points.material
+                    );
+
                     bursts.splice(i, 1);
                 }
             }
         }
 
         function dispose() {
-            for (let i = meteors.length - 1; i >= 0; i -= 1) {
+            for (
+                let i = meteors.length - 1;
+                i >= 0;
+                i -= 1
+            ) {
                 scene.remove(meteors[i].group);
             }
 
             meteors.length = 0;
 
-            for (let i = bursts.length - 1; i >= 0; i -= 1) {
+            for (
+                let i = bursts.length - 1;
+                i >= 0;
+                i -= 1
+            ) {
                 scene.remove(bursts[i].points);
             }
 
@@ -1440,11 +1949,23 @@ if (bursts.length >= CONFIG.maxBursts) {
         };
     }
 
-    function createSceneExperience(THREE, type, manager) {
+    /* =========================================================
+       SCENE FACTORY
+    ========================================================= */
+
+    function createSceneExperience(
+        THREE,
+        type,
+        manager
+    ) {
         const scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x030611);
+
+        scene.background = new THREE.Color(
+            0x030611
+        );
 
         const world = new THREE.Group();
+
         scene.add(world);
 
         const camera = new THREE.PerspectiveCamera(
@@ -1471,26 +1992,27 @@ if (bursts.length >= CONFIG.maxBursts) {
 
         if (type === 'solar-system') {
             world.rotation.x = -0.18;
+
             solar = createSolarSystem(
                 THREE,
                 manager,
-                scene,
                 world
             );
         }
 
         if (type === 'galaxy') {
             world.rotation.x = -0.32;
+
             galaxy = createGalaxy(
                 THREE,
                 manager,
-                scene,
                 world
             );
         }
 
         if (type === 'meteor-shower') {
             world.rotation.x = -0.08;
+
             meteorShower = createMeteorShower(
                 THREE,
                 manager,
@@ -1510,7 +2032,14 @@ if (bursts.length >= CONFIG.maxBursts) {
         };
     }
 
-    function createRenderer(THREE, canvasHost) {
+    /* =========================================================
+       WEBGL RENDERER
+    ========================================================= */
+
+    function createRenderer(
+        THREE,
+        canvasHost
+    ) {
         const renderer = new THREE.WebGLRenderer({
             antialias: true,
             alpha: false,
@@ -1519,38 +2048,62 @@ if (bursts.length >= CONFIG.maxBursts) {
             depth: true
         });
 
-        renderer.setPixelRatio(
-            Math.min(window.devicePixelRatio || 1, CONFIG.maxPixelRatio)
-        );
+        try {
+            renderer.setPixelRatio(
+                Math.min(
+                    window.devicePixelRatio || 1,
+                    CONFIG.maxPixelRatio
+                )
+            );
 
-        renderer.setSize(
-            canvasHost.clientWidth || window.innerWidth,
-            canvasHost.clientHeight || window.innerHeight
-        );
+            renderer.setSize(
+                canvasHost.clientWidth || window.innerWidth,
+                canvasHost.clientHeight || window.innerHeight
+            );
 
-        renderer.outputColorSpace = THREE.SRGBColorSpace;
-        renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.25;
+            renderer.outputColorSpace =
+                THREE.SRGBColorSpace;
 
-        canvasHost.appendChild(renderer.domElement);
+            renderer.toneMapping =
+                THREE.ACESFilmicToneMapping;
 
-        return renderer;
+            renderer.toneMappingExposure = 1.25;
+
+            canvasHost.appendChild(
+                renderer.domElement
+            );
+
+            return renderer;
+        } catch (error) {
+            renderer.dispose();
+            throw error;
+        }
     }
 
-    function createThreeExperience(THREE, shell, type, experienceId) {
-const manager = createResourceManager();
-let experience;
+    /* =========================================================
+       THREE EXPERIENCE LIFECYCLE
+    ========================================================= */
 
-try {
-    experience = createSceneExperience(
+    function createThreeExperience(
         THREE,
+        shell,
         type,
-        manager
-    );
-} catch (error) {
-    manager.disposeAll();
-    throw error;
-}
+        experienceId
+    ) {
+        const manager = createResourceManager();
+
+        let experience;
+
+        try {
+            experience = createSceneExperience(
+                THREE,
+                type,
+                manager
+            );
+        } catch (error) {
+            manager.disposeAll();
+            throw error;
+        }
 
         let renderer = null;
         let frameId = 0;
@@ -1560,76 +2113,192 @@ try {
         let showOrbits = true;
         let stormTimeout = null;
 
+        let documentVisible = !document.hidden;
+        let contextLost = false;
+        let reducedMotion = false;
+
+        let lastFrameTime = 0;
+
         const listeners = [];
+
         const pointer = {
             active: false,
-            x: 0,
-            y: 0,
             previousX: 0,
             previousY: 0,
             rotationX: 0,
             rotationY: 0
         };
 
-        const clock = new THREE.Clock();
+        const clock = new THREE.Clock(false);
 
-        const reducedMotion = window.matchMedia?.(
+        const motionQuery = window.matchMedia?.(
             '(prefers-reduced-motion: reduce)'
         );
 
-        function addListener(target, event, callback, options) {
-            target.addEventListener(event, callback, options);
+        reducedMotion = Boolean(
+            motionQuery?.matches
+        );
+
+        /* -----------------------------------------------------
+           EVENT LISTENER MANAGEMENT
+        ----------------------------------------------------- */
+
+        function addListener(
+            target,
+            event,
+            callback,
+            options
+        ) {
+            target.addEventListener(
+                event,
+                callback,
+                options
+            );
 
             listeners.push(() => {
-                target.removeEventListener(event, callback, options);
+                target.removeEventListener(
+                    event,
+                    callback,
+                    options
+                );
             });
         }
 
+        /* -----------------------------------------------------
+           RENDER STATE
+        ----------------------------------------------------- */
+
+        function canRender() {
+            return (
+                !disposed &&
+                !paused &&
+                documentVisible &&
+                !contextLost &&
+                Boolean(renderer)
+            );
+        }
+
+        function cancelFrame() {
+            if (!frameId) {
+                return;
+            }
+
+            cancelAnimationFrame(frameId);
+            frameId = 0;
+        }
+
+        function renderScene() {
+            if (!canRender()) {
+                return;
+            }
+
+            renderer.render(
+                experience.scene,
+                experience.camera
+            );
+        }
+
+        function requestRender() {
+            if (!canRender() || frameId) {
+                return;
+            }
+
+            if (reducedMotion) {
+                frameId = requestAnimationFrame(() => {
+                    frameId = 0;
+                    renderScene();
+                });
+
+                return;
+            }
+
+            frameId = requestAnimationFrame(animate);
+        }
+
+        /* -----------------------------------------------------
+           RESIZE
+        ----------------------------------------------------- */
+
         function resize() {
-            if (disposed || !renderer) {
+            if (
+                disposed ||
+                !renderer ||
+                contextLost
+            ) {
                 return;
             }
 
             const width = Math.max(
                 1,
-                shell.canvasHost.clientWidth || window.innerWidth
+                shell.canvasHost.clientWidth ||
+                    window.innerWidth
             );
 
             const height = Math.max(
                 1,
-                shell.canvasHost.clientHeight || window.innerHeight
+                shell.canvasHost.clientHeight ||
+                    window.innerHeight
             );
 
-            experience.camera.aspect = width / height;
+            experience.camera.aspect =
+                width / height;
+
             experience.camera.updateProjectionMatrix();
 
-            renderer.setSize(width, height, false);
+            renderer.setSize(
+                width,
+                height,
+                false
+            );
 
             renderer.setPixelRatio(
-                Math.min(window.devicePixelRatio || 1, CONFIG.maxPixelRatio)
+                Math.min(
+                    window.devicePixelRatio || 1,
+                    CONFIG.maxPixelRatio
+                )
             );
+
+            requestRender();
         }
 
-        function updateSolar(delta, elapsed) {
+        /* -----------------------------------------------------
+           SOLAR SYSTEM UPDATE
+        ----------------------------------------------------- */
+
+        function updateSolar(delta) {
             if (!experience.solar) {
                 return;
             }
 
             const solar = experience.solar;
 
-            solar.sun.sun.rotation.y += delta * 0.12;
-            solar.sun.corona.material.rotation += delta * 0.025;
-            solar.sun.innerGlow.material.rotation -= delta * 0.018;
+            solar.sun.sun.rotation.y +=
+                delta * 0.12;
 
-            solar.asteroidBelt.rotation.y += delta * 0.025;
+            solar.sun.corona.material.rotation +=
+                delta * 0.025;
+
+            solar.sun.innerGlow.material.rotation -=
+                delta * 0.018;
+
+            solar.asteroidBelt.rotation.y +=
+                delta * 0.025;
 
             solar.planets.forEach((planet) => {
                 planet.angle +=
-                    planet.data.speed * delta * 0.18 * speed;
+                    planet.data.speed *
+                    delta *
+                    0.18 *
+                    speed;
 
-                planet.orbitGroup.rotation.y = planet.angle;
+                planet.orbitGroup.rotation.y =
+                    planet.angle;
+
                 planet.mesh.rotation.y +=
-                    planet.data.rotation * delta * 0.18 * speed;
+                    planet.data.rotation *
+                    delta *
+                    0.18 *
+                    speed;
 
                 if (planet.mesh.userData.clouds) {
                     planet.mesh.userData.clouds.rotation.y +=
@@ -1642,6 +2311,10 @@ try {
             });
         }
 
+        /* -----------------------------------------------------
+           GALAXY UPDATE
+        ----------------------------------------------------- */
+
         function updateGalaxy(delta, elapsed) {
             if (!experience.galaxy) {
                 return;
@@ -1649,83 +2322,131 @@ try {
 
             const galaxy = experience.galaxy;
 
-            galaxy.particles.rotation.y += delta * 0.018 * speed;
-            galaxy.core.rotation.y += delta * 0.09 * speed;
-            galaxy.coreGlow.material.rotation += delta * 0.025;
-            galaxy.innerGlow.material.rotation -= delta * 0.02;
+            galaxy.particles.rotation.y +=
+                delta * 0.018 * speed;
 
-            galaxy.dust.rotation.y -= delta * 0.012 * speed;
+            galaxy.core.rotation.y +=
+                delta * 0.09 * speed;
+
+            galaxy.coreGlow.material.rotation +=
+                delta * 0.025;
+
+            galaxy.innerGlow.material.rotation -=
+                delta * 0.02;
+
+            galaxy.dust.rotation.y -=
+                delta * 0.012 * speed;
 
             galaxy.nebulae.forEach((nebula, index) => {
                 nebula.material.opacity =
-                    0.12 + Math.sin(elapsed * 0.6 + index) * 0.07;
+                    0.12 +
+                    Math.sin(elapsed * 0.6 + index) *
+                    0.07;
             });
         }
 
-        function updateMeteorShower(delta, elapsed) {
-            if (!experience.meteorShower) {
-                return;
-            }
+        /* -----------------------------------------------------
+           METEOR UPDATE
+        ----------------------------------------------------- */
 
-            experience.meteorShower.update(delta, elapsed);
+        function updateMeteorShower(delta) {
+            experience.meteorShower?.update(delta);
         }
 
-        function animate() {
-            if (disposed || paused) {
+        /* -----------------------------------------------------
+           CAMERA UPDATE
+        ----------------------------------------------------- */
+
+        function updateCamera(delta) {
+            const interpolation = Math.min(
+                1,
+                delta * 2
+            );
+
+            experience.camera.position.x +=
+                (
+                    pointer.rotationY * 5 -
+                    experience.camera.position.x
+                ) * interpolation;
+
+            experience.camera.position.y +=
+                (
+                    18 +
+                    pointer.rotationX * 4 -
+                    experience.camera.position.y
+                ) * interpolation;
+
+            experience.camera.lookAt(0, 0, 0);
+        }
+
+        /* -----------------------------------------------------
+           ANIMATION LOOP
+        ----------------------------------------------------- */
+
+        function animate(timestamp) {
+            frameId = 0;
+
+            if (!canRender()) {
                 return;
             }
 
-            frameId = requestAnimationFrame(animate);
-
             const delta = Math.min(
-                clock.getDelta(),
+                Math.max(
+                    (timestamp - lastFrameTime) / 1000,
+                    0
+                ),
                 CONFIG.maxDelta
             );
 
+            lastFrameTime = timestamp;
+
             const elapsed = clock.elapsedTime;
 
-            if (!reducedMotion?.matches) {
-                experience.world.rotation.y += delta * 0.012 * speed;
-                experience.starfield.rotation.y += delta * 0.002;
+            if (!reducedMotion) {
+                experience.world.rotation.y +=
+                    delta * 0.012 * speed;
+
+                experience.starfield.rotation.y +=
+                    delta * 0.002;
+
+                if (experience.type === 'solar-system') {
+                    updateSolar(delta);
+                }
+
+                if (experience.type === 'galaxy') {
+                    updateGalaxy(delta, elapsed);
+                }
+
+                if (experience.type === 'meteor-shower') {
+                    updateMeteorShower(delta);
+                }
+
+                updateCamera(delta);
             }
 
-if (!reducedMotion?.matches) {
-    if (experience.type === 'solar-system') {
-        updateSolar(delta, elapsed);
-    }
+            renderScene();
 
-    if (experience.type === 'galaxy') {
-        updateGalaxy(delta, elapsed);
-    }
-
-    if (experience.type === 'meteor-shower') {
-        updateMeteorShower(delta, elapsed);
-    }
-}
-
-            experience.camera.position.x +=
-                (pointer.rotationY * 5 - experience.camera.position.x) *
-                Math.min(1, delta * 2);
-
-            experience.camera.position.y +=
-                (18 + pointer.rotationX * 4 - experience.camera.position.y) *
-                Math.min(1, delta * 2);
-
-            experience.camera.lookAt(0, 0, 0);
-
-            renderer.render(
-                experience.scene,
-                experience.camera
-            );
+            if (!reducedMotion && canRender()) {
+                frameId = requestAnimationFrame(animate);
+            }
         }
 
+        /* -----------------------------------------------------
+           START / PAUSE / RESUME
+        ----------------------------------------------------- */
+
         function start() {
-            if (disposed || paused) {
+            if (!canRender()) {
                 return;
             }
 
+            cancelFrame();
+
             clock.start();
-            frameId = requestAnimationFrame(animate);
+
+            lastFrameTime = performance.now();
+
+            requestRender();
         }
 
         function pause() {
@@ -1735,8 +2456,7 @@ if (!reducedMotion?.matches) {
 
             paused = true;
 
-            cancelAnimationFrame(frameId);
-            frameId = 0;
+            cancelFrame();
         }
 
         function resume() {
@@ -1745,29 +2465,50 @@ if (!reducedMotion?.matches) {
             }
 
             paused = false;
+
+            if (!canRender()) {
+                return;
+            }
+
             clock.start();
-            start();
+
+            lastFrameTime = performance.now();
+
+            requestRender();
         }
 
+        /* -----------------------------------------------------
+           POINTER INTERACTION
+        ----------------------------------------------------- */
+
         function handlePointerDown(event) {
-            if (event.button !== 0) {
+            if (
+                event.button !== 0 ||
+                disposed
+            ) {
                 return;
             }
 
             pointer.active = true;
+
             pointer.previousX = event.clientX;
             pointer.previousY = event.clientY;
 
-            shell.canvasHost.setPointerCapture?.(event.pointerId);
+            shell.canvasHost.setPointerCapture?.(
+                event.pointerId
+            );
         }
 
         function handlePointerMove(event) {
-            if (!pointer.active) {
+            if (!pointer.active || disposed) {
                 return;
             }
 
-            const deltaX = event.clientX - pointer.previousX;
-            const deltaY = event.clientY - pointer.previousY;
+            const deltaX =
+                event.clientX - pointer.previousX;
+
+            const deltaY =
+                event.clientY - pointer.previousY;
 
             pointer.previousX = event.clientX;
             pointer.previousY = event.clientY;
@@ -1783,6 +2524,12 @@ if (!reducedMotion?.matches) {
                 -1,
                 1
             );
+
+            if (reducedMotion) {
+                updateCamera(1);
+            }
+
+            requestRender();
         }
 
         function handlePointerUp() {
@@ -1790,11 +2537,16 @@ if (!reducedMotion?.matches) {
         }
 
         function handleWheel(event) {
-            if (disposed) {
+            if (
+                disposed ||
+                contextLost
+            ) {
                 return;
             }
 
-            const current = experience.camera.position.length();
+            const current =
+                experience.camera.position.length();
+
             const next = clamp(
                 current + event.deltaY * 0.025,
                 22,
@@ -1802,19 +2554,49 @@ if (!reducedMotion?.matches) {
             );
 
             experience.camera.position.setLength(next);
+
+            requestRender();
         }
 
+        /* -----------------------------------------------------
+           VISIBILITY STATE
+        ----------------------------------------------------- */
+
         function handleVisibilityChange() {
-            if (document.hidden) {
-                pause();
-            } else {
-                resume();
+            documentVisible = !document.hidden;
+
+            if (!documentVisible) {
+                cancelFrame();
+                return;
+            }
+
+            if (!paused && !contextLost) {
+                clock.start();
+
+                lastFrameTime = performance.now();
+
+                requestRender();
             }
         }
 
+        /* -----------------------------------------------------
+           WEBGL CONTEXT STATE
+        ----------------------------------------------------- */
+
         function handleContextLost(event) {
             event.preventDefault();
-            pause();
+
+            if (disposed) {
+                return;
+            }
+
+            contextLost = true;
+
+            cancelFrame();
+
+            console.warn(
+                '[Cosmic] WebGL context lost.'
+            );
         }
 
         function handleContextRestored() {
@@ -1822,9 +2604,54 @@ if (!reducedMotion?.matches) {
                 return;
             }
 
+            contextLost = false;
+
+            console.info(
+                '[Cosmic] WebGL context restored.'
+            );
+
             resize();
-            resume();
+
+            if (
+                !paused &&
+                documentVisible
+            ) {
+                clock.start();
+
+                lastFrameTime = performance.now();
+
+                requestRender();
+            }
         }
+
+        /* -----------------------------------------------------
+           REDUCED MOTION STATE
+        ----------------------------------------------------- */
+
+        function handleMotionPreferenceChange(event) {
+            reducedMotion = event.matches;
+
+            cancelFrame();
+
+            if (!canRender()) {
+                return;
+            }
+
+            clock.start();
+
+            lastFrameTime = performance.now();
+
+            /*
+             * Reduced Motion:
+             * render one static frame and do not keep
+             * an animation loop running.
+             */
+            requestRender();
+        }
+
+        /* -----------------------------------------------------
+           REGISTER EVENT LISTENERS
+        ----------------------------------------------------- */
 
         addListener(
             shell.canvasHost,
@@ -1869,15 +2696,93 @@ if (!reducedMotion?.matches) {
             handleVisibilityChange
         );
 
+        if (motionQuery) {
+            addListener(
+                motionQuery,
+                'change',
+                handleMotionPreferenceChange
+            );
+        }
+
         if (window.ResizeObserver) {
             const observer = new ResizeObserver(resize);
 
             observer.observe(shell.canvasHost);
 
-            listeners.push(() => observer.disconnect());
+            listeners.push(() => {
+                observer.disconnect();
+            });
         } else {
-            addListener(window, 'resize', resize);
+            addListener(
+                window,
+                'resize',
+                resize
+            );
         }
+
+        /* -----------------------------------------------------
+           DISPOSE
+        ----------------------------------------------------- */
+
+        function dispose() {
+            if (disposed) {
+                return;
+            }
+
+            disposed = true;
+
+            cancelFrame();
+
+            pointer.active = false;
+
+            if (stormTimeout) {
+                clearTimeout(stormTimeout);
+                stormTimeout = null;
+            }
+
+            listeners.forEach((removeListener) => {
+                try {
+                    removeListener();
+                } catch (error) {
+                    console.warn(
+                        '[Cosmic] Listener cleanup failed:',
+                        error
+                    );
+                }
+            });
+
+            listeners.length = 0;
+
+            experience.meteorShower?.dispose();
+
+            if (renderer) {
+                try {
+                    renderer.renderLists?.dispose();
+                    renderer.dispose();
+
+                    if (!contextLost) {
+                        renderer.forceContextLoss();
+                    }
+                } catch (error) {
+                    console.warn(
+                        '[Cosmic] Renderer cleanup failed:',
+                        error
+                    );
+                }
+
+                renderer.domElement.remove();
+
+                renderer = null;
+            }
+
+            manager.disposeAll();
+
+            shell.canvasHost.replaceChildren();
+        }
+
+        /* -----------------------------------------------------
+           INITIALIZE RENDERER
+        ----------------------------------------------------- */
 
         try {
             renderer = createRenderer(
@@ -1897,99 +2802,86 @@ if (!reducedMotion?.matches) {
                 handleContextRestored
             );
 
-            shell.speedSlider.addEventListener('input', () => {
-                speed = Number(shell.speedSlider.value);
-            });
-
-            shell.orbitButton.addEventListener('click', () => {
-                showOrbits = !showOrbits;
-
-                shell.orbitButton.textContent = showOrbits
-                    ? 'Hide orbits'
-                    : 'Show orbits';
-
-                shell.orbitButton.setAttribute(
-                    'aria-pressed',
-                    String(showOrbits)
-                );
-            });
-
-            shell.stormButton.addEventListener('click', () => {
-                if (!experience.meteorShower || disposed) {
-                    return;
+            addListener(
+                shell.speedSlider,
+                'input',
+                () => {
+                    speed = Number(
+                        shell.speedSlider.value
+                    );
                 }
+            );
 
-                for (let i = 0; i < 10; i += 1) {
-                    experience.meteorShower.spawnMeteor({
-                        speed: random(0.22, 0.48),
-                        length: random(7, 13),
-                        size: random(0.1, 0.2)
-                    });
+            addListener(
+                shell.orbitButton,
+                'click',
+                () => {
+                    showOrbits = !showOrbits;
+
+                    shell.orbitButton.textContent =
+                        showOrbits
+                            ? 'Hide orbits'
+                            : 'Show orbits';
+
+                    shell.orbitButton.setAttribute(
+                        'aria-pressed',
+                        String(showOrbits)
+                    );
+
+                    requestRender();
                 }
+            );
 
-                shell.stormButton.classList.add('is-active');
-
-                if (stormTimeout) {
-                    clearTimeout(stormTimeout);
-                }
-
-                stormTimeout = window.setTimeout(() => {
-                    if (!disposed) {
-                        shell.stormButton.classList.remove('is-active');
+            addListener(
+                shell.stormButton,
+                'click',
+                () => {
+                    if (
+                        !experience.meteorShower ||
+                        disposed
+                    ) {
+                        return;
                     }
-                }, 700);
-            });
+
+                    for (let i = 0; i < 10; i += 1) {
+                        experience.meteorShower.spawnMeteor({
+                            speed: random(0.22, 0.48),
+                            length: random(7, 13),
+                            size: random(0.1, 0.2)
+                        });
+                    }
+
+                    shell.stormButton.classList.add(
+                        'is-active'
+                    );
+
+                    if (stormTimeout) {
+                        clearTimeout(stormTimeout);
+                    }
+
+                    stormTimeout = window.setTimeout(
+                        () => {
+                            stormTimeout = null;
+
+                            if (!disposed) {
+                                shell.stormButton.classList.remove(
+                                    'is-active'
+                                );
+                            }
+                        },
+                        700
+                    );
+
+                    requestRender();
+                }
+            );
+
+            resize();
 
             start();
-            resize();
         } catch (error) {
             dispose();
             throw error;
-        }
-
-        function dispose() {
-            if (disposed) {
-                return;
-            }
-
-            disposed = true;
-
-            cancelAnimationFrame(frameId);
-            frameId = 0;
-
-            if (stormTimeout) {
-                clearTimeout(stormTimeout);
-                stormTimeout = null;
-            }
-
-            listeners.forEach((removeListener) => {
-                try {
-                    removeListener();
-                } catch (error) {
-                    console.warn('[Cosmic] Listener cleanup failed:', error);
-                }
-            });
-
-            listeners.length = 0;
-
-            experience.meteorShower?.dispose();
-
-            if (renderer) {
-                try {
-                    renderer.renderLists?.dispose();
-                    renderer.dispose();
-                    renderer.forceContextLoss();
-                } catch (error) {
-                    console.warn('[Cosmic] Renderer cleanup failed:', error);
-                }
-
-                renderer.domElement.remove();
-                renderer = null;
-            }
-
-            manager.disposeAll();
-
-            shell.canvasHost.replaceChildren();
         }
 
         return {
@@ -1997,33 +2889,52 @@ if (!reducedMotion?.matches) {
             pause,
             resume,
             resize,
+
             get disposed() {
                 return disposed;
             },
+
             get id() {
                 return experienceId;
+            },
+
+            get contextLost() {
+                return contextLost;
+            },
+
+            get reducedMotion() {
+                return reducedMotion;
             }
         };
     }
 
+    /* =========================================================
+       EXPERIENCE DATA
+    ========================================================= */
+
     const EXPERIENCE_DATA = {
         'solar-system': {
             title: 'The Solar System',
-            description: 'A journey through eight planets and the light of our star.',
+            description:
+                'A journey through eight planets and the light of our star.',
             label: '01 / SOLAR SYSTEM',
             hint: 'Drag to explore · Scroll to zoom',
             heading: 'Explore our cosmic neighborhood'
         },
+
         galaxy: {
             title: 'The Spiral Galaxy',
-            description: '55,000 stars forming a luminous spiral across deep space.',
+            description:
+                '55,000 stars forming a luminous spiral across deep space.',
             label: '02 / SPIRAL GALAXY',
             hint: 'Drag to rotate · Scroll to zoom',
             heading: 'A universe of billions of stars'
         },
+
         'meteor-shower': {
             title: 'Meteor Shower',
-            description: 'Watch brilliant meteors cross the darkness in a celestial storm.',
+            description:
+                'Watch brilliant meteors cross the darkness in a celestial storm.',
             label: '03 / METEOR SHOWER',
             hint: 'Drag to explore · Trigger a meteor storm',
             heading: 'A spectacular celestial event'
@@ -2037,8 +2948,14 @@ if (!reducedMotion?.matches) {
             'meteor-shower'
         ];
 
-        return types[Math.floor(Math.random() * types.length)];
+        return types[
+            Math.floor(Math.random() * types.length)
+        ];
     }
+
+    /* =========================================================
+       CLOSE EXPERIENCE
+    ========================================================= */
 
     function closeExperience(experienceId) {
         const active = state.active;
@@ -2058,59 +2975,99 @@ if (!reducedMotion?.matches) {
 
         active.dispose?.();
 
-        if (document.fullscreenElement === active.shell.overlay) {
-            document.exitFullscreen?.().catch?.(() => {});
+        if (
+            document.fullscreenElement ===
+            active.shell.overlay
+        ) {
+            document.exitFullscreen?.().catch?.(
+                () => {}
+            );
         }
 
-        active.shell.overlay.classList.remove('is-visible');
+        active.shell.overlay.classList.remove(
+            'is-visible'
+        );
 
-        document.body.classList.remove('cosmic-experience-open');
+        document.body.classList.remove(
+            'cosmic-experience-open'
+        );
 
-window.setTimeout(() => {
-    active.shell.overlay.remove();
+        window.setTimeout(() => {
+            active.shell.overlay.remove();
 
-    if (
-        !state.active &&
-        active.previouslyFocused?.isConnected
-    ) {
-        active.previouslyFocused.focus();
+            if (
+                !state.active &&
+                active.previouslyFocused?.isConnected
+            ) {
+                active.previouslyFocused.focus();
+            }
+        }, 250);
     }
-}, 250);
-    }
+
+    /* =========================================================
+       OPEN EXPERIENCE
+    ========================================================= */
 
     async function openExperience(type) {
-        const previouslyFocused = document.activeElement;
-        if (state.active) {
-            closeExperience(state.active.id);
-        }
-
-        const experienceId = ++state.experienceId;
-        const shell = createExperienceShell();
         const data = EXPERIENCE_DATA[type];
 
         if (!data) {
             return;
         }
 
-        shell.title.textContent = data.title;
-        shell.description.textContent = data.description;
-        shell.sceneLabel.textContent = data.label;
-        shell.sceneHint.textContent = data.hint;
+        const previouslyFocused =
+            document.activeElement;
 
-        shell.overlay.classList.add(`cosmic-${type}`);
+        if (state.active) {
+            closeExperience(state.active.id);
+        }
+
+        const experienceId = ++state.experienceId;
+
+        const shell = createExperienceShell();
+
+        shell.title.textContent = data.title;
+
+        shell.description.textContent =
+            data.description;
+
+        shell.sceneLabel.textContent =
+            data.label;
+
+        shell.sceneHint.textContent =
+            data.hint;
+
+        shell.overlay.classList.add(
+            `cosmic-${type}`
+        );
+
         shell.overlay.dataset.scene = type;
 
-        document.body.appendChild(shell.overlay);
-        document.body.classList.add('cosmic-experience-open');
+        document.body.appendChild(
+            shell.overlay
+        );
 
-requestAnimationFrame(() => {
-    shell.overlay.classList.add('is-visible');
-    shell.exitButton.focus();
-});
+        document.body.classList.add(
+            'cosmic-experience-open'
+        );
 
         let experience = null;
         let closed = false;
         let timer = null;
+
+        const startupFrame = requestAnimationFrame(
+            () => {
+                if (closed) {
+                    return;
+                }
+
+                shell.overlay.classList.add(
+                    'is-visible'
+                );
+
+                shell.exitButton.focus();
+            }
+        );
 
         function dispose() {
             if (closed) {
@@ -2119,112 +3076,165 @@ requestAnimationFrame(() => {
 
             closed = true;
 
+            cancelAnimationFrame(startupFrame);
+
             if (timer) {
                 clearTimeout(timer);
                 timer = null;
             }
 
             experience?.dispose();
+
             experience = null;
         }
 
-state.active = {
-    id: experienceId,
-    shell,
-    dispose,
-    previouslyFocused
-};
+        state.active = {
+            id: experienceId,
+            shell,
+            dispose,
+            previouslyFocused
+        };
 
-        shell.exitButton.addEventListener('click', () => {
-            closeExperience(experienceId);
-        });
+        /* -----------------------------------------------------
+           CLOSE BUTTON
+        ----------------------------------------------------- */
 
-        shell.fullscreenButton.addEventListener('click', async () => {
+        shell.exitButton.addEventListener(
+            'click',
+            () => {
+                closeExperience(experienceId);
+            }
+        );
+
+        /* -----------------------------------------------------
+           FULLSCREEN
+        ----------------------------------------------------- */
+
+        shell.fullscreenButton.addEventListener(
+            'click',
+            async () => {
+                if (closed) {
+                    return;
+                }
+
+                try {
+                    if (
+                        document.fullscreenElement ===
+                        shell.overlay
+                    ) {
+                        await document.exitFullscreen();
+                    } else {
+                        await shell.overlay.requestFullscreen?.();
+                    }
+                } catch (error) {
+                    console.warn(
+                        '[Cosmic] Fullscreen unavailable:',
+                        error
+                    );
+                }
+            }
+        );
+
+        /* -----------------------------------------------------
+           BACKDROP
+        ----------------------------------------------------- */
+
+        shell.overlay.addEventListener(
+            'click',
+            (event) => {
+                if (
+                    event.target === shell.overlay
+                ) {
+                    closeExperience(experienceId);
+                }
+            }
+        );
+
+        /* -----------------------------------------------------
+           KEYBOARD ACCESSIBILITY
+        ----------------------------------------------------- */
+
+        const handleKeydown = (event) => {
             if (closed) {
                 return;
             }
 
-            try {
-                if (document.fullscreenElement === shell.overlay) {
-                    await document.exitFullscreen();
-                } else {
-                    await shell.overlay.requestFullscreen?.();
-                }
-            } catch (error) {
-                console.warn('[Cosmic] Fullscreen unavailable:', error);
-            }
-        });
-
-        shell.overlay.addEventListener('click', (event) => {
-            if (event.target === shell.overlay) {
+            if (event.key === 'Escape') {
                 closeExperience(experienceId);
+                return;
             }
-        });
 
-const handleKeydown = (event) => {
-    if (event.key === 'Escape') {
-        closeExperience(experienceId);
-        return;
-    }
+            if (event.key !== 'Tab') {
+                return;
+            }
 
-    if (event.key !== 'Tab') {
-        return;
-    }
+            const focusableElements = [
+                ...shell.overlay.querySelectorAll(
+                    'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+                )
+            ].filter((element) => (
+                !element.hidden &&
+                element.getAttribute('aria-hidden') !== 'true' &&
+                element.getClientRects().length > 0
+            ));
 
-    const focusableElements = [
-        ...shell.overlay.querySelectorAll(
-            'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-        )
-    ].filter((element) => (
-        !element.hidden &&
-        element.getAttribute('aria-hidden') !== 'true' &&
-        element.getClientRects().length > 0
-    ));
+            if (!focusableElements.length) {
+                event.preventDefault();
+                shell.overlay.focus();
+                return;
+            }
 
-    if (!focusableElements.length) {
-        event.preventDefault();
-        shell.overlay.focus();
-        return;
-    }
+            const first = focusableElements[0];
+            const last = focusableElements[
+                focusableElements.length - 1
+            ];
 
-    const first = focusableElements[0];
-    const last = focusableElements[focusableElements.length - 1];
-
-    if (
-        event.shiftKey &&
-        (
-            document.activeElement === first ||
-            !shell.overlay.contains(document.activeElement)
-        )
-    ) {
-        event.preventDefault();
-        last.focus();
-    } else if (
-        !event.shiftKey &&
-        (
-            document.activeElement === last ||
-            !shell.overlay.contains(document.activeElement)
-        )
-    ) {
-        event.preventDefault();
-        first.focus();
-    }
-};
-
-        document.addEventListener('keydown', handleKeydown);
-
-        const removeKeydown = () => {
-            document.removeEventListener('keydown', handleKeydown);
+            if (
+                event.shiftKey &&
+                (
+                    document.activeElement === first ||
+                    !shell.overlay.contains(
+                        document.activeElement
+                    )
+                )
+            ) {
+                event.preventDefault();
+                last.focus();
+            } else if (
+                !event.shiftKey &&
+                (
+                    document.activeElement === last ||
+                    !shell.overlay.contains(
+                        document.activeElement
+                    )
+                )
+            ) {
+                event.preventDefault();
+                first.focus();
+            }
         };
+
+        document.addEventListener(
+            'keydown',
+            handleKeydown
+        );
 
         const originalDispose = dispose;
 
         function finalDispose() {
-            removeKeydown();
+            document.removeEventListener(
+                'keydown',
+                handleKeydown
+            );
+
             originalDispose();
         }
 
         state.active.dispose = finalDispose;
+
+        /* -----------------------------------------------------
+           LOAD THREE.JS
+        ----------------------------------------------------- */
 
         try {
             const THREE = await loadThree();
@@ -2256,21 +3266,33 @@ const handleKeydown = (event) => {
                 shell.stormButton.hidden = false;
             }
 
-            timer = window.setTimeout(() => {
-                closeExperience(experienceId);
-            }, CONFIG.experienceDuration);
+            timer = window.setTimeout(
+                () => {
+                    closeExperience(experienceId);
+                },
+                CONFIG.experienceDuration
+            );
         } catch (error) {
-            console.error('[Cosmic] Unable to start experience:', error);
+            console.error(
+                '[Cosmic] Unable to start experience:',
+                error
+            );
 
-            if (closed || state.active?.id !== experienceId) {
+            if (
+                closed ||
+                state.active?.id !== experienceId
+            ) {
                 return;
             }
 
-            shell.title.textContent = 'Unable to load the experience';
+            shell.title.textContent =
+                'Unable to load the experience';
+
             shell.description.textContent =
                 'Your browser may not support WebGL, or the 3D library could not be loaded. Please try again.';
 
-            shell.sceneHint.textContent = 'Close this window to continue';
+            shell.sceneHint.textContent =
+                'Close this window to continue';
 
             shell.canvasHost.replaceChildren();
 
@@ -2280,27 +3302,43 @@ const handleKeydown = (event) => {
                 '3D experience unavailable'
             );
 
-            shell.canvasHost.appendChild(fallback);
+            shell.canvasHost.appendChild(
+                fallback
+            );
         }
     }
+
+    /* =========================================================
+       EASTER EGG ACTIVATION
+    ========================================================= */
 
     function handleTriggerClick() {
         const now = Date.now();
 
         state.clicks = state.clicks.filter(
-            (timestamp) => now - timestamp <= CONFIG.activationWindow
+            (timestamp) =>
+                now - timestamp <= CONFIG.activationWindow
         );
 
         state.clicks.push(now);
 
-        if (state.clicks.length < CONFIG.activationClicks) {
+        if (
+            state.clicks.length <
+            CONFIG.activationClicks
+        ) {
             return;
         }
 
         state.clicks.length = 0;
 
-        openExperience(chooseExperience());
+        openExperience(
+            chooseExperience()
+        );
     }
+
+    /* =========================================================
+       INITIALIZATION
+    ========================================================= */
 
     function initialize() {
         const triggers = document.querySelectorAll(
