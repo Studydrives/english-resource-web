@@ -59,51 +59,44 @@
 
     function loadThree() {
         if (!state.threePromise) {
-            state.threePromise = import(CONFIG.threeUrl).catch((error) => {
-                state.threePromise = null;
+            let cachedPromise;
+    
+            cachedPromise = import(CONFIG.threeUrl).catch((error) => {
+                if (state.threePromise === cachedPromise) {
+                    state.threePromise = null;
+                }
+    
                 throw error;
             });
+    
+            state.threePromise = cachedPromise;
         }
-
+    
         const loadingPromise = state.threePromise;
-
-        return new Promise((resolve, reject) => {
-            let settled = false;
-
-            const timeout = window.setTimeout(() => {
-                if (settled) {
-                    return;
+    
+        let timeoutId = null;
+    
+        const timeoutPromise = new Promise((resolve, reject) => {
+            timeoutId = window.setTimeout(() => {
+                if (state.threePromise === loadingPromise) {
+                    state.threePromise = null;
                 }
-
-                settled = true;
-
+    
                 reject(
                     new Error(
                         `Three.js loading timed out after ${CONFIG.threeLoadTimeout}ms.`
                     )
                 );
             }, CONFIG.threeLoadTimeout);
-
-            loadingPromise.then(
-                (THREE) => {
-                    if (settled) {
-                        return;
-                    }
-
-                    settled = true;
-                    clearTimeout(timeout);
-                    resolve(THREE);
-                },
-                (error) => {
-                    if (settled) {
-                        return;
-                    }
-
-                    settled = true;
-                    clearTimeout(timeout);
-                    reject(error);
-                }
-            );
+        });
+    
+        return Promise.race([
+            loadingPromise,
+            timeoutPromise
+        ]).finally(() => {
+            if (timeoutId !== null) {
+                clearTimeout(timeoutId);
+            }
         });
     }
 
@@ -2390,16 +2383,19 @@
                 return;
             }
 
+            /*
+             * THREE.Clock updates elapsedTime only when getDelta()
+             * or getElapsedTime() is called.
+             */
+            const measuredDelta = clock.getDelta();
+            
             const delta = Math.min(
-                Math.max(
-                    (timestamp - lastFrameTime) / 1000,
-                    0
-                ),
+                Math.max(measuredDelta, 0),
                 CONFIG.maxDelta
             );
-
+            
             lastFrameTime = timestamp;
-
+            
             const elapsed = clock.elapsedTime;
 
             if (!reducedMotion) {
@@ -2752,16 +2748,25 @@
             });
 
             listeners.length = 0;
-
+            
             experience.meteorShower?.dispose();
 
+            /*
+             * Release scene-owned GPU resources before disposing
+             * the renderer or forcing the WebGL context to be lost.
+             */
+            manager.disposeAll();
+            
             if (renderer) {
+                const activeRenderer = renderer;
+                renderer = null;
+            
                 try {
-                    renderer.renderLists?.dispose();
-                    renderer.dispose();
-
+                    activeRenderer.renderLists?.dispose();
+                    activeRenderer.dispose();
+            
                     if (!contextLost) {
-                        renderer.forceContextLoss();
+                        activeRenderer.forceContextLoss();
                     }
                 } catch (error) {
                     console.warn(
@@ -2769,16 +2774,11 @@
                         error
                     );
                 }
-
-                renderer.domElement.remove();
-
-                renderer = null;
+            
+                activeRenderer.domElement.remove();
             }
-
-            manager.disposeAll();
-
+            
             shell.canvasHost.replaceChildren();
-        }
 
         /* -----------------------------------------------------
            INITIALIZE RENDERER
@@ -3055,6 +3055,29 @@
         let closed = false;
         let timer = null;
 
+        const modalListeners = [];
+
+        function addModalListener(
+            target,
+            event,
+            callback,
+            options
+        ) {
+            target.addEventListener(
+                event,
+                callback,
+                options
+            );
+        
+            modalListeners.push(() => {
+                target.removeEventListener(
+                    event,
+                    callback,
+                    options
+                );
+            });
+        }
+
         const startupFrame = requestAnimationFrame(
             () => {
                 if (closed) {
@@ -3082,7 +3105,20 @@
                 clearTimeout(timer);
                 timer = null;
             }
-
+            
+            modalListeners.forEach((removeListener) => {
+                try {
+                    removeListener();
+                } catch (error) {
+                    console.warn(
+                        '[Cosmic] Modal listener cleanup failed:',
+                        error
+                    );
+                }
+            });
+            
+            modalListeners.length = 0;
+            
             experience?.dispose();
 
             experience = null;
@@ -3099,7 +3135,8 @@
            CLOSE BUTTON
         ----------------------------------------------------- */
 
-        shell.exitButton.addEventListener(
+        addModalListener(
+            shell.exitButton,
             'click',
             () => {
                 closeExperience(experienceId);
@@ -3110,13 +3147,14 @@
            FULLSCREEN
         ----------------------------------------------------- */
 
-        shell.fullscreenButton.addEventListener(
+        addModalListener(
+            shell.fullscreenButton,
             'click',
             async () => {
                 if (closed) {
                     return;
                 }
-
+        
                 try {
                     if (
                         document.fullscreenElement ===
@@ -3139,7 +3177,8 @@
            BACKDROP
         ----------------------------------------------------- */
 
-        shell.overlay.addEventListener(
+        addModalListener(
+            shell.overlay,
             'click',
             (event) => {
                 if (
@@ -3214,23 +3253,11 @@
             }
         };
 
-        document.addEventListener(
+        addModalListener(
+            document,
             'keydown',
             handleKeydown
         );
-
-        const originalDispose = dispose;
-
-        function finalDispose() {
-            document.removeEventListener(
-                'keydown',
-                handleKeydown
-            );
-
-            originalDispose();
-        }
-
-        state.active.dispose = finalDispose;
 
         /* -----------------------------------------------------
            LOAD THREE.JS
