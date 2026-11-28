@@ -19,12 +19,11 @@
         triggerSelector: '[data-easter-egg-trigger]',
         activationClicks: 5,
         activationWindow: 2500,
-        experienceDuration: 18000,
         maxPixelRatio: 1.8,
         maxDelta: 0.05,
         maxBursts: 12,
         maxMeteors: 24,
-        galaxyParticles: 55000,
+        galaxyParticles: 100000,
         burstReferenceFps: 60
     };
 
@@ -2116,8 +2115,9 @@
             active: false,
             previousX: 0,
             previousY: 0,
-            rotationX: 0,
-            rotationY: 0
+            rotationX: Math.asin(18 / Math.sqrt(18 * 18 + 72 * 72)),
+            rotationY: 0,
+            sensitivity: 0.005
         };
 
         const clock = new THREE.Clock(false);
@@ -2349,25 +2349,39 @@
         ----------------------------------------------------- */
 
         function updateCamera(delta) {
+            const camera = experience.camera;
+        
+            const radius = camera.position.length();
+        
+            const targetX =
+                radius *
+                Math.sin(pointer.rotationY) *
+                Math.cos(pointer.rotationX);
+        
+            const targetY =
+                radius *
+                Math.sin(pointer.rotationX);
+        
+            const targetZ =
+                radius *
+                Math.cos(pointer.rotationY) *
+                Math.cos(pointer.rotationX);
+        
             const interpolation = Math.min(
                 1,
-                delta * 2
+                delta * 8
             );
-
-            experience.camera.position.x +=
-                (
-                    pointer.rotationY * 5 -
-                    experience.camera.position.x
-                ) * interpolation;
-
-            experience.camera.position.y +=
-                (
-                    18 +
-                    pointer.rotationX * 4 -
-                    experience.camera.position.y
-                ) * interpolation;
-
-            experience.camera.lookAt(0, 0, 0);
+        
+            camera.position.x +=
+                (targetX - camera.position.x) * interpolation;
+        
+            camera.position.y +=
+                (targetY - camera.position.y) * interpolation;
+        
+            camera.position.z +=
+                (targetZ - camera.position.z) * interpolation;
+        
+            camera.lookAt(0, 0, 0);
         }
 
         /* -----------------------------------------------------
@@ -2501,17 +2515,18 @@
             pointer.previousX = event.clientX;
             pointer.previousY = event.clientY;
 
-            pointer.rotationY = clamp(
-                pointer.rotationY + deltaX * 0.002,
-                -1.4,
-                1.4
-            );
-
+            pointer.rotationY +=
+            deltaX * pointer.sensitivity;
+            
             pointer.rotationX = clamp(
-                pointer.rotationX + deltaY * 0.002,
-                -1,
-                1
+                pointer.rotationX + deltaY * pointer.sensitivity,
+                -1.35,
+                1.35
             );
+            
+            pointer.rotationY = (
+                pointer.rotationY + Math.PI * 2
+            ) % (Math.PI * 2);
 
             if (reducedMotion) {
                 updateCamera(1);
@@ -2531,14 +2546,19 @@
             ) {
                 return;
             }
+            event.preventDefault()
 
             const current =
                 experience.camera.position.length();
 
+            const zoomFactor = Math.exp(
+                event.deltaY * 0.0012
+            );
+            
             const next = clamp(
-                current + event.deltaY * 0.025,
-                22,
-                110
+                current * zoomFactor,
+                12,
+                160
             );
 
             experience.camera.position.setLength(next);
@@ -2669,7 +2689,7 @@
             shell.canvasHost,
             'wheel',
             handleWheel,
-            { passive: true }
+            { passive: false }
         );
 
         addListener(
@@ -3035,13 +3055,25 @@
             shell.overlay
         );
 
+        /*
+         * Request fullscreen immediately while the activation
+         * click still provides a valid user-activation context.
+         */
+        if (typeof shell.overlay.requestFullscreen === 'function') {
+            shell.overlay.requestFullscreen().catch((error) => {
+                console.warn(
+                    '[Cosmic] Automatic fullscreen unavailable:',
+                    error
+                );
+            });
+        }
+
         document.body.classList.add(
             'cosmic-experience-open'
         );
 
         let experience = null;
         let closed = false;
-        let timer = null;
 
         const modalListeners = [];
 
@@ -3088,11 +3120,6 @@
             closed = true;
 
             cancelAnimationFrame(startupFrame);
-
-            if (timer) {
-                clearTimeout(timer);
-                timer = null;
-            }
             
             modalListeners.forEach((removeListener) => {
                 try {
@@ -3281,12 +3308,6 @@
                 shell.stormButton.hidden = false;
             }
 
-            timer = window.setTimeout(
-                () => {
-                    closeExperience(experienceId);
-                },
-                CONFIG.experienceDuration
-            );
         } catch (error) {
             console.error(
                 '[Cosmic] Unable to start experience:',
