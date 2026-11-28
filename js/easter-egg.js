@@ -1447,50 +1447,67 @@
        METEOR SHOWER
     ========================================================= */
 
-    function createMeteorTrail(
-        THREE,
-        manager
-    ) {
-        const positions = new Float32Array(6);
-
+    function createMeteorTrail(THREE, manager) {
+        const segmentCount = 24;
+        const positions = new Float32Array(
+            (segmentCount + 1) * 3
+        );
+    
         const geometry = createGeometry(
             manager,
             new THREE.BufferGeometry()
         );
-
-        const positionAttribute =
-            new THREE.BufferAttribute(
-                positions,
-                3
-            );
-
-        positionAttribute.setUsage(
-            THREE.DynamicDrawUsage
+    
+        const positionAttribute = new THREE.BufferAttribute(
+            positions,
+            3
         );
-
-        geometry.setAttribute(
-            'position',
-            positionAttribute
-        );
-
-        const material = createMaterial(
+    
+        positionAttribute.setUsage(THREE.DynamicDrawUsage);
+    
+        geometry.setAttribute('position', positionAttribute);
+    
+        const outerMaterial = createMaterial(
             manager,
             new THREE.LineBasicMaterial({
-                color: 0xb8e6ff,
+                color: 0x58baff,
                 transparent: true,
-                opacity: 0.85,
+                opacity: 0.2,
                 blending: THREE.AdditiveBlending,
                 depthWrite: false
             })
         );
-
+    
+        const coreMaterial = createMaterial(
+            manager,
+            new THREE.LineBasicMaterial({
+                color: 0xe6f7ff,
+                transparent: true,
+                opacity: 0.95,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            })
+        );
+    
+        const outerLine = new THREE.Line(
+            geometry,
+            outerMaterial
+        );
+    
+        const line = new THREE.Line(
+            geometry,
+            coreMaterial
+        );
+    
         return {
-            line: new THREE.Line(
-                geometry,
-                material
-            ),
+            line,
+            outerLine,
+            geometry,
             positions,
-            positionAttribute
+            positionAttribute,
+            outerMaterial,
+            coreMaterial,
+            segmentCount
         };
     }
 
@@ -1546,6 +1563,7 @@
             manager
         );
 
+        group.add(trail.outerLine);
         group.add(trail.line);
 
         const start = new THREE.Vector3(
@@ -1559,6 +1577,27 @@
             -random(0.4, 0.9),
             random(-0.25, 0.25)
         ).normalize();
+
+        const referenceAxis = new THREE.Vector3(
+            0,
+            0,
+            1
+        );
+        
+        if (Math.abs(direction.dot(referenceAxis)) > 0.92) {
+            referenceAxis.set(0, 1, 0);
+        }
+        
+        const trailSide = new THREE.Vector3()
+            .crossVectors(direction, referenceAxis)
+            .normalize();
+        
+        const trailDepth = new THREE.Vector3()
+            .crossVectors(direction, trailSide)
+            .normalize();
+        
+        const trailWobble = random(0.08, 0.28);
+        const trailPhase = random(0, Math.PI * 2);
 
         const end = start.clone().addScaledVector(
             direction,
@@ -1574,6 +1613,10 @@
             head,
             glow,
             trail,
+            trailSide,
+            trailDepth,
+            trailWobble,
+            trailPhase,
             start,
             end,
             direction,
@@ -1585,25 +1628,59 @@
     }
 
     function updateMeteorTrail(meteor) {
+        const {
+            positions,
+            positionAttribute,
+            segmentCount
+        } = meteor.trail;
+    
         const headPosition = meteor.head.position;
-
-        meteor.trail.positions[0] = headPosition.x;
-        meteor.trail.positions[1] = headPosition.y;
-        meteor.trail.positions[2] = headPosition.z;
-
-        meteor.trail.positions[3] =
-            headPosition.x -
-            meteor.direction.x * meteor.length;
-
-        meteor.trail.positions[4] =
-            headPosition.y -
-            meteor.direction.y * meteor.length;
-
-        meteor.trail.positions[5] =
-            headPosition.z -
-            meteor.direction.z * meteor.length;
-
-        meteor.trail.positionAttribute.needsUpdate = true;
+    
+        for (let i = 0; i <= segmentCount; i += 1) {
+            const t = i / segmentCount;
+            const index = i * 3;
+    
+            const distance = meteor.length * t;
+    
+            const curve = Math.sin(t * Math.PI);
+    
+            const wave = Math.sin(
+                t * Math.PI * 2.4 +
+                meteor.trailPhase
+            );
+    
+            const sideOffset =
+                curve * wave * meteor.trailWobble;
+    
+            const depthOffset =
+                curve *
+                Math.sin(
+                    t * Math.PI * 3 +
+                    meteor.trailPhase
+                ) *
+                meteor.trailWobble *
+                0.35;
+    
+            positions[index] =
+                headPosition.x -
+                meteor.direction.x * distance +
+                meteor.trailSide.x * sideOffset +
+                meteor.trailDepth.x * depthOffset;
+    
+            positions[index + 1] =
+                headPosition.y -
+                meteor.direction.y * distance +
+                meteor.trailSide.y * sideOffset +
+                meteor.trailDepth.y * depthOffset;
+    
+            positions[index + 2] =
+                headPosition.z -
+                meteor.direction.z * distance +
+                meteor.trailSide.z * sideOffset +
+                meteor.trailDepth.z * depthOffset;
+        }
+    
+        positionAttribute.needsUpdate = true;
     }
 
     function createMeteorShower(
@@ -1763,11 +1840,15 @@
             );
 
             manager.dispose(
-                meteor.trail.line.geometry
+                meteor.trail.geometry
             );
-
+            
             manager.dispose(
-                meteor.trail.line.material
+                meteor.trail.coreMaterial
+            );
+            
+            manager.dispose(
+                meteor.trail.outerMaterial
             );
 
             meteors.splice(index, 1);
@@ -1815,8 +1896,19 @@
                     1
                 );
 
-                meteor.trail.line.material.opacity =
-                    Math.min(fadeIn, fadeOut) * 0.9;
+                const trailVisibility = Math.min(
+                    fadeIn,
+                    fadeOut
+                );
+                
+                meteor.trail.coreMaterial.opacity =
+                    trailVisibility * 0.95;
+                
+                meteor.trail.outerMaterial.opacity =
+                    trailVisibility * 0.28;
+                
+                meteor.glow.material.opacity =
+                    trailVisibility * 0.72;
 
                 if (progress >= 1) {
                     createBurst(
