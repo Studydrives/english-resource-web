@@ -2779,6 +2779,8 @@
             }
             
             shell.canvasHost.replaceChildren();
+            
+        }
 
         /* -----------------------------------------------------
            INITIALIZE RENDERER
