@@ -2110,8 +2110,6 @@
         let contextLost = false;
         let reducedMotion = false;
 
-        let lastFrameTime = 0;
-
         const listeners = [];
 
         const pointer = {
@@ -2376,7 +2374,7 @@
            ANIMATION LOOP
         ----------------------------------------------------- */
 
-        function animate(timestamp) {
+        function animate() {
             frameId = 0;
 
             if (!canRender()) {
@@ -2393,8 +2391,6 @@
                 Math.max(measuredDelta, 0),
                 CONFIG.maxDelta
             );
-            
-            lastFrameTime = timestamp;
             
             const elapsed = clock.elapsedTime;
 
@@ -2440,8 +2436,6 @@
 
             clock.start();
 
-            lastFrameTime = performance.now();
-
             requestRender();
         }
 
@@ -2467,8 +2461,6 @@
             }
 
             clock.start();
-
-            lastFrameTime = performance.now();
 
             requestRender();
         }
@@ -2569,8 +2561,6 @@
             if (!paused && !contextLost) {
                 clock.start();
 
-                lastFrameTime = performance.now();
-
                 requestRender();
             }
         }
@@ -2614,8 +2604,6 @@
             ) {
                 clock.start();
 
-                lastFrameTime = performance.now();
-
                 requestRender();
             }
         }
@@ -2634,8 +2622,6 @@
             }
 
             clock.start();
-
-            lastFrameTime = performance.now();
 
             /*
              * Reduced Motion:
