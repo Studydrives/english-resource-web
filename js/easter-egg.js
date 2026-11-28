@@ -1448,7 +1448,7 @@
     ========================================================= */
 
     function createMeteorTrail(THREE, manager) {
-        const segmentCount = 24;
+        const segmentCount = 40;
         const positions = new Float32Array(
             (segmentCount + 1) * 3
         );
@@ -1464,15 +1464,14 @@
         );
     
         positionAttribute.setUsage(THREE.DynamicDrawUsage);
-    
         geometry.setAttribute('position', positionAttribute);
     
         const outerMaterial = createMaterial(
             manager,
             new THREE.LineBasicMaterial({
-                color: 0x58baff,
+                color: 0x398cff,
                 transparent: true,
-                opacity: 0.2,
+                opacity: 0.22,
                 blending: THREE.AdditiveBlending,
                 depthWrite: false
             })
@@ -1481,11 +1480,24 @@
         const coreMaterial = createMaterial(
             manager,
             new THREE.LineBasicMaterial({
-                color: 0xe6f7ff,
+                color: 0xeafaff,
                 transparent: true,
                 opacity: 0.95,
                 blending: THREE.AdditiveBlending,
                 depthWrite: false
+            })
+        );
+    
+        const particleMaterial = createMaterial(
+            manager,
+            new THREE.PointsMaterial({
+                color: 0x8bdcff,
+                size: 0.22,
+                transparent: true,
+                opacity: 0.55,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+                sizeAttenuation: true
             })
         );
     
@@ -1499,14 +1511,21 @@
             coreMaterial
         );
     
+        const particles = new THREE.Points(
+            geometry,
+            particleMaterial
+        );
+    
         return {
             line,
             outerLine,
+            particles,
             geometry,
             positions,
             positionAttribute,
             outerMaterial,
             coreMaterial,
+            particleMaterial,
             segmentCount
         };
     }
@@ -1564,6 +1583,7 @@
         );
 
         group.add(trail.outerLine);
+        group.add(trail.particles);
         group.add(trail.line);
 
         const start = new THREE.Vector3(
@@ -1851,6 +1871,10 @@
                 meteor.trail.outerMaterial
             );
 
+            manager.dispose(
+                meteor.trail.particleMaterial
+            );
+
             meteors.splice(index, 1);
         }
 
@@ -1903,6 +1927,12 @@
                 
                 meteor.trail.coreMaterial.opacity =
                     trailVisibility * 0.95;
+
+                meteor.trail.particleMaterial.opacity =
+                    trailVisibility * 0.62;
+                
+                meteor.trail.particleMaterial.size =
+                    0.12 + trailVisibility * 0.16;
                 
                 meteor.trail.outerMaterial.opacity =
                     trailVisibility * 0.28;
@@ -2612,8 +2642,8 @@
             
             pointer.rotationX = clamp(
                 pointer.rotationX + deltaY * pointer.sensitivity,
-                -1.35,
-                1.35
+                -1.52,
+                1.52
             );
             
             pointer.rotationY = (
@@ -3441,27 +3471,13 @@
     ========================================================= */
 
     function handleTriggerClick() {
-        const now = Date.now();
-
-        state.clicks = state.clicks.filter(
-            (timestamp) =>
-                now - timestamp <= CONFIG.activationWindow
-        );
-
-        state.clicks.push(now);
-
-        if (
-            state.clicks.length <
-            CONFIG.activationClicks
-        ) {
+        if (state.active) {
             return;
         }
-
+    
         state.clicks.length = 0;
-
-        openExperience(
-            chooseExperience()
-        );
+    
+        openExperience(chooseExperience());
     }
 
     /* =========================================================
