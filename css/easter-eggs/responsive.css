@@ -1,46 +1,202 @@
+
 /*
  * HUFLIT English Hub
- * Cosmic Easter Eggs — Responsive & Accessibility
+ * Cosmic Easter Eggs — Responsive Layout
  */
 
 /* =========================================================
-   TABLET
-   ========================================================= */
+   BASE LAYOUT
+========================================================= */
 
-@media (max-width: 1024px) {
+.cosmic-experience {
+    width: 100%;
+    height: 100%;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow: hidden;
+    isolation: isolate;
+    overscroll-behavior: none;
+}
+
+.cosmic-scene {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+}
+
+.cosmic-webgl {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+}
+
+.cosmic-webgl canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+}
+
+/* =========================================================
+   HEADING
+========================================================= */
+
+.cosmic-heading {
+    top: clamp(42px, 7vh, 82px);
+    width: min(900px, calc(100% - 120px));
+    z-index: 4;
+}
+
+.cosmic-title {
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+}
+
+.cosmic-description {
+    max-width: 540px;
+    text-wrap: balance;
+}
+
+/* =========================================================
+   EXIT BUTTON
+========================================================= */
+
+.cosmic-exit {
+    z-index: 30;
+    top: max(18px, env(safe-area-inset-top));
+    right: max(20px, env(safe-area-inset-right));
+}
+
+/* =========================================================
+   HUD
+========================================================= */
+
+.cosmic-hud {
+    z-index: 8;
+    left: clamp(20px, 3vw, 48px);
+    right: auto;
+    bottom: max(24px, env(safe-area-inset-bottom));
+
+    width: min(240px, calc(100% - 40px));
+    min-width: 0;
+    max-width: 240px;
+}
+
+/* =========================================================
+   SCENE LABEL
+========================================================= */
+
+.cosmic-scene-label {
+    z-index: 8;
+    right: clamp(20px, 3vw, 48px);
+    bottom: max(28px, env(safe-area-inset-bottom));
+}
+
+/* =========================================================
+   CONTROL PANEL
+========================================================= */
+
+.cosmic-controls {
+    position: absolute;
+    z-index: 12;
+
+    left: 50%;
+    right: auto;
+    bottom: max(24px, env(safe-area-inset-bottom));
+
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+
+    width: max-content;
+    max-width: min(680px, calc(100% - 540px));
+    min-width: 0;
+
+    padding: 10px 12px;
+    gap: 8px;
+
+    transform: translateX(-50%);
+}
+
+.cosmic-control-button {
+    flex: 0 0 auto;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.cosmic-speed-control {
+    flex: 0 1 auto;
+    min-width: 0;
+}
+
+.cosmic-speed-slider {
+    max-width: 100%;
+}
+
+/* =========================================================
+   INTERACTION HINT
+========================================================= */
+
+.cosmic-scene-hint {
+    z-index: 7;
+    left: 50%;
+    bottom: 105px;
+
+    width: min(440px, calc(100% - 40px));
+    padding: 0 10px;
+
+    transform: translateX(-50%);
+    line-height: 1.6;
+    text-align: center;
+}
+
+/* =========================================================
+   LARGE TABLET / SMALL DESKTOP
+========================================================= */
+
+@media (max-width: 1100px) {
     .cosmic-heading {
-        top: 8vh;
-        width: min(760px, calc(100% - 48px));
+        width: min(760px, calc(100% - 100px));
     }
 
-    .cosmic-title {
-        font-size: clamp(34px, 7vw, 64px);
+    .cosmic-controls {
+        max-width: min(620px, calc(100% - 420px));
+        gap: 7px;
+        padding: 9px;
+    }
+
+    .cosmic-control-button {
+        padding-inline: 11px;
+        font-size: 9px;
+    }
+
+    .cosmic-speed-control {
+        gap: 8px;
+        padding-inline: 10px;
+    }
+
+    .cosmic-speed-slider {
+        width: 68px;
     }
 
     .cosmic-hud {
-        left: 24px;
-        bottom: 28px;
-    }
-
-    .cosmic-scene-label {
-        right: 24px;
-        bottom: 28px;
+        width: 180px;
+        max-width: 180px;
+        padding: 13px;
     }
 }
 
 /* =========================================================
-   MOBILE
-   ========================================================= */
+   TABLET
+========================================================= */
 
 @media (max-width: 768px) {
-    .cosmic-experience {
-        min-height: 100svh;
-        min-height: 100dvh;
-    }
-
     .cosmic-heading {
         top: max(76px, 10vh);
-        width: calc(100% - 36px);
+        width: calc(100% - 40px);
     }
 
     .cosmic-eyebrow {
@@ -52,25 +208,25 @@
 
     .cosmic-eyebrow::before,
     .cosmic-eyebrow::after {
-        width: 15px;
+        width: 16px;
     }
 
     .cosmic-title {
-        font-size: clamp(30px, 9vw, 48px);
-        letter-spacing: .035em;
+        font-size: clamp(30px, 7vw, 52px);
         line-height: 1.12;
+        letter-spacing: .035em;
     }
 
     .cosmic-description {
-        max-width: 420px;
+        max-width: 440px;
         margin-top: 12px;
         font-size: 12px;
         line-height: 1.65;
     }
 
     .cosmic-exit {
-        top: 16px;
-        right: 16px;
+        top: max(14px, env(safe-area-inset-top));
+        right: max(14px, env(safe-area-inset-right));
         width: 42px;
         height: 42px;
     }
@@ -78,12 +234,12 @@
     .cosmic-hud {
         left: 16px;
         right: 16px;
-        bottom: 22px;
-        min-width: 0;
+        bottom: calc(100px + env(safe-area-inset-bottom));
+
+        width: auto;
         max-width: none;
+        padding: 11px 14px;
         gap: 5px;
-        padding: 12px 15px;
-        border-radius: 12px;
     }
 
     .cosmic-hud-label {
@@ -102,508 +258,139 @@
         display: none;
     }
 
+    .cosmic-controls {
+        left: 50%;
+        right: auto;
+        bottom: max(12px, env(safe-area-inset-bottom));
+
+        width: calc(100% - 24px);
+        max-width: 560px;
+        min-height: 0;
+
+        padding: 9px;
+        gap: 7px;
+
+        transform: translateX(-50%);
+    }
+
+    .cosmic-control-button {
+        min-height: 38px;
+        padding: 0 10px;
+        font-size: 9px;
+        letter-spacing: .08em;
+    }
+
+    .cosmic-speed-control {
+        min-height: 38px;
+        padding: 0 9px;
+        gap: 7px;
+    }
+
+    .cosmic-speed-control span {
+        font-size: 8px;
+    }
+
+    .cosmic-speed-slider {
+        width: 64px;
+    }
+
     .cosmic-scene-hint {
-        bottom: 150px;
+        bottom: 158px;
         width: calc(100% - 32px);
         font-size: 9px;
-        line-height: 1.5;
     }
 }
 
 /* =========================================================
    SMALL MOBILE
-   ========================================================= */
+========================================================= */
 
 @media (max-width: 420px) {
     .cosmic-heading {
-        top: 78px;
-        width: calc(100% - 28px);
+        top: 72px;
+        width: calc(100% - 30px);
     }
 
     .cosmic-title {
-        font-size: clamp(27px, 9vw, 38px);
+        font-size: clamp(27px, 8.5vw, 38px);
+        letter-spacing: .025em;
     }
 
     .cosmic-description {
-        max-width: 320px;
+        max-width: 330px;
         font-size: 11px;
+        line-height: 1.6;
+    }
+
+    .cosmic-controls {
+        width: calc(100% - 16px);
+        padding: 7px;
+        gap: 5px;
+    }
+
+    .cosmic-control-button {
+        min-height: 35px;
+        padding: 0 8px;
+        font-size: 8px;
+        letter-spacing: .045em;
+        gap: 5px;
+    }
+
+    .cosmic-control-button::before {
+        width: 5px;
+        height: 5px;
+        flex-basis: 5px;
+    }
+
+    .cosmic-speed-control {
+        min-height: 35px;
+        padding: 0 7px;
+        gap: 5px;
+    }
+
+    .cosmic-speed-control span {
+        font-size: 7px;
+        letter-spacing: .06em;
+    }
+
+    .cosmic-speed-slider {
+        width: 52px;
     }
 
     .cosmic-hud {
-        bottom: 16px;
-        padding: 11px 13px;
+        bottom: calc(94px + env(safe-area-inset-bottom));
+        padding: 10px 12px;
     }
 
     .cosmic-scene-hint {
-        bottom: 132px;
+        bottom: 150px;
+        font-size: 8px;
     }
 }
 
 /* =========================================================
    LANDSCAPE MOBILE
-   ========================================================= */
+========================================================= */
 
 @media (max-height: 500px) and (orientation: landscape) {
     .cosmic-heading {
-        top: 42px;
-        width: min(600px, calc(100% - 120px));
+        top: 34px;
+        width: min(560px, calc(100% - 120px));
     }
 
     .cosmic-eyebrow {
-        margin-bottom: 7px;
+        margin-bottom: 6px;
         font-size: 8px;
     }
 
     .cosmic-title {
-        font-size: clamp(26px, 6vh, 40px);
-    }
-
-    .cosmic-description {
-        margin-top: 7px;
-        font-size: 10px;
-    }
-
-    .cosmic-hud {
-        left: 18px;
-        bottom: 14px;
-        max-width: 230px;
-        padding: 9px 12px;
-    }
-
-    .cosmic-scene-label {
-        right: 18px;
-        bottom: 18px;
-    }
-
-    .cosmic-scene-hint {
-        bottom: 18px;
-    }
-
-    .cosmic-exit {
-        top: 12px;
-        right: 14px;
-        width: 38px;
-        height: 38px;
-    }
-}
-
-/* =========================================================
-   SHORT VIEWPORT
-   ========================================================= */
-
-@media (max-height: 620px) and (orientation: portrait) {
-    .cosmic-heading {
-        top: 68px;
-    }
-
-    .cosmic-title {
-        font-size: clamp(28px, 6vw, 48px);
-    }
-
-    .cosmic-description {
-        margin-top: 8px;
-    }
-
-    .cosmic-hud {
-        bottom: 14px;
-    }
-
-    .cosmic-scene-hint {
-        bottom: 125px;
-    }
-}
-
-/* =========================================================
-   TOUCH DEVICES
-   ========================================================= */
-
-@media (hover: none) and (pointer: coarse) {
-    .cosmic-exit:hover {
-        transform: none;
-        background: rgba(20, 27, 48, .42);
-        border-color: rgba(255, 255, 255, .2);
-    }
-
-    .cosmic-exit:active {
-        transform: scale(.94);
-        background: rgba(100, 125, 190, .3);
-    }
-}
-
-/* =========================================================
-   REDUCED TRANSPARENCY
-   ========================================================= */
-
-@media (prefers-reduced-transparency: reduce) {
-    .cosmic-hud,
-    .cosmic-exit {
-        -webkit-backdrop-filter: none;
-        backdrop-filter: none;
-        background: rgba(10, 16, 32, .94);
-    }
-}
-
-/* =========================================================
-   COSMIC CONTROLS — RESPONSIVE LAYOUT FIX
-   ========================================================= */
-
-/* Tablet and desktop */
-.cosmic-controls {
-    max-width: calc(100% - 40px);
-}
-
-/* Mobile portrait */
-@media (max-width: 768px) {
-    .cosmic-controls {
-        left: 50%;
-        right: auto;
-        bottom: 14px;
-        transform: translateX(-50%);
-
-        width: calc(100% - 24px);
-        max-width: 560px;
-        padding: 9px;
-
-        gap: 7px;
-        border-radius: 15px;
-    }
-
-    .cosmic-control-button {
-        min-height: 38px;
-        padding: 0 11px;
-        font-size: 9px;
-    }
-
-    .cosmic-speed-control {
-        min-height: 38px;
-        padding: 0 10px;
-        gap: 8px;
-    }
-
-    .cosmic-speed-slider {
-        width: 68px;
-    }
-
-    .cosmic-hud {
-        left: 16px;
-        right: 16px;
-        bottom: 112px;
-
-        width: auto;
-        min-width: 0;
-        max-width: none;
-    }
-
-    .cosmic-scene-hint {
-        bottom: 205px;
-        width: calc(100% - 32px);
-        padding: 0 8px;
-    }
-
-    .cosmic-scene-label {
-        display: none;
-    }
-}
-
-/* Small mobile */
-@media (max-width: 420px) {
-    .cosmic-controls {
-        width: calc(100% - 20px);
-        padding: 8px;
-        gap: 6px;
-    }
-
-    .cosmic-control-button {
-        min-height: 36px;
-        padding: 0 9px;
-        font-size: 8px;
-        letter-spacing: .08em;
-    }
-
-    .cosmic-speed-control {
-        min-height: 36px;
-        gap: 6px;
-        padding: 0 8px;
-    }
-
-    .cosmic-speed-slider {
-        width: 56px;
-    }
-
-    .cosmic-hud {
-        bottom: 108px;
-    }
-
-    .cosmic-scene-hint {
-        bottom: 198px;
-    }
-}
-
-/* Landscape mobile */
-@media (max-height: 500px) and (orientation: landscape) {
-    .cosmic-controls {
-        left: auto;
-        right: 14px;
-        bottom: 14px;
-        transform: none;
-
-        width: min(58%, 560px);
-        max-width: none;
-        padding: 7px;
-        gap: 6px;
-    }
-
-    .cosmic-control-button {
-        min-height: 34px;
-        padding: 0 9px;
-        font-size: 8px;
-    }
-
-    .cosmic-speed-control {
-        min-height: 34px;
-    }
-
-    .cosmic-hud {
-        left: 18px;
-        right: auto;
-        bottom: 14px;
-        width: 210px;
-        max-width: 34%;
-    }
-
-    .cosmic-scene-label {
-        display: none;
-    }
-
-    .cosmic-scene-hint {
-        bottom: 72px;
-        width: calc(100% - 36px);
-    }
-}
-
-
-/* =========================================================
-   COSMIC EXPERIENCE — FINAL LAYOUT OVERRIDES
-   Fix HUD/control overlap and fullscreen composition.
-   ========================================================= */
-
-.cosmic-experience {
-    width: 100%;
-    height: 100%;
-    min-height: 100%;
-    overflow: hidden;
-    overscroll-behavior: none;
-}
-
-.cosmic-scene,
-.cosmic-webgl,
-.cosmic-webgl canvas {
-    width: 100%;
-    height: 100%;
-    touch-action: none;
-}
-
-.cosmic-heading {
-    z-index: 4;
-    top: clamp(42px, 8vh, 88px);
-    width: min(900px, calc(100% - 120px));
-}
-
-.cosmic-controls {
-    z-index: 8;
-    left: 50%;
-    right: auto;
-    bottom: clamp(18px, 3vh, 30px);
-    transform: translateX(-50%);
-
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-
-    width: max-content;
-    max-width: calc(100% - 500px);
-    min-height: 64px;
-    padding: 10px 14px;
-    gap: 10px;
-}
-
-.cosmic-hud {
-    z-index: 6;
-    left: clamp(20px, 4vw, 58px);
-    right: auto;
-    bottom: clamp(22px, 4vh, 38px);
-
-    width: 220px;
-    min-width: 0;
-    max-width: 220px;
-    padding: 13px 15px;
-}
-
-.cosmic-scene-label {
-    z-index: 6;
-    right: clamp(20px, 4vw, 58px);
-    bottom: clamp(22px, 4vh, 38px);
-}
-
-.cosmic-scene-hint {
-    z-index: 6;
-    left: 50%;
-    bottom: 112px;
-    width: min(420px, calc(100% - 40px));
-    transform: translateX(-50%);
-    line-height: 1.6;
-    text-align: center;
-}
-
-.cosmic-exit {
-    z-index: 12;
-}
-
-/* Medium desktop */
-@media (max-width: 1100px) {
-    .cosmic-controls {
-        max-width: calc(100% - 340px);
-        gap: 8px;
-        padding: 9px;
-    }
-
-    .cosmic-hud {
-        width: 190px;
-        max-width: 190px;
-    }
-
-    .cosmic-control-button {
-        padding-inline: 11px;
-    }
-}
-
-/* Tablet */
-@media (max-width: 768px) {
-    .cosmic-heading {
-        top: 76px;
-        width: calc(100% - 48px);
-    }
-
-    .cosmic-controls {
-        left: 50%;
-        right: auto;
-        bottom: 14px;
-        transform: translateX(-50%);
-
-        width: calc(100% - 28px);
-        max-width: 560px;
-        min-height: 0;
-        padding: 10px;
-        gap: 7px;
-    }
-
-    .cosmic-hud {
-        left: 14px;
-        right: 14px;
-        bottom: 112px;
-
-        width: auto;
-        max-width: none;
-        padding: 11px 14px;
-    }
-
-    .cosmic-scene-hint {
-        bottom: 205px;
-        width: calc(100% - 40px);
-    }
-
-    .cosmic-scene-label {
-        display: none;
-    }
-}
-
-/* Small mobile */
-@media (max-width: 420px) {
-    .cosmic-heading {
-        top: 72px;
-        width: calc(100% - 32px);
-    }
-
-    .cosmic-title {
-        font-size: clamp(27px, 9vw, 38px);
-        overflow-wrap: anywhere;
-    }
-
-    .cosmic-controls {
-        width: calc(100% - 20px);
-        padding: 8px;
-        gap: 6px;
-    }
-
-    .cosmic-control-button {
-        min-height: 36px;
-        padding-inline: 8px;
-        font-size: 8px;
-        letter-spacing: .06em;
-    }
-
-    .cosmic-speed-control {
-        min-height: 36px;
-        padding-inline: 8px;
-        gap: 6px;
-    }
-
-    .cosmic-speed-slider {
-        width: 54px;
-    }
-
-    .cosmic-hud {
-        bottom: 108px;
-    }
-
-    .cosmic-scene-hint {
-        bottom: 198px;
-    }
-}
-
-/* Landscape mobile */
-@media (max-height: 500px) and (orientation: landscape) {
-    .cosmic-heading {
-        top: 36px;
-        width: min(600px, calc(100% - 120px));
-    }
-
-    .cosmic-title {
-        font-size: clamp(25px, 6vh, 40px);
+        font-size: clamp(24px, 6vh, 38px);
     }
 
     .cosmic-description {
         margin-top: 6px;
         font-size: 10px;
-    }
-
-    .cosmic-controls {
-        left: auto;
-        right: 14px;
-        bottom: 12px;
-        transform: none;
-
-        width: min(58%, 560px);
-        max-width: none;
-        padding: 7px;
-        gap: 6px;
-    }
-
-    .cosmic-hud {
-        left: 14px;
-        right: auto;
-        bottom: 12px;
-        width: 190px;
-        max-width: 32%;
-    }
-
-    .cosmic-scene-hint {
-        bottom: 76px;
-    }
-
-    .cosmic-scene-label {
-        display: none;
+        line-height: 1.45;
     }
 
     .cosmic-exit {
@@ -612,14 +399,64 @@
         width: 38px;
         height: 38px;
     }
+
+    .cosmic-controls {
+        left: auto;
+        right: 12px;
+        bottom: max(10px, env(safe-area-inset-bottom));
+
+        width: min(58%, 520px);
+        max-width: none;
+        padding: 7px;
+        gap: 5px;
+
+        transform: none;
+    }
+
+    .cosmic-control-button {
+        min-height: 32px;
+        padding-inline: 8px;
+        font-size: 8px;
+    }
+
+    .cosmic-speed-control {
+        min-height: 32px;
+    }
+
+    .cosmic-speed-slider {
+        width: 54px;
+    }
+
+    .cosmic-hud {
+        left: 12px;
+        right: auto;
+        bottom: max(10px, env(safe-area-inset-bottom));
+
+        width: min(190px, 30%);
+        max-width: 190px;
+        padding: 9px 11px;
+    }
+
+    .cosmic-scene-label {
+        display: none;
+    }
+
+    .cosmic-scene-hint {
+        bottom: 72px;
+        width: calc(100% - 40px);
+        font-size: 8px;
+    }
 }
 
-/* Fullscreen */
+/* =========================================================
+   FULLSCREEN
+========================================================= */
+
 .cosmic-experience:fullscreen {
     width: 100vw;
     height: 100vh;
     min-height: 100vh;
-    background: #02030a;
+    background-color: #02030a;
 }
 
 .cosmic-experience:fullscreen .cosmic-scene {
@@ -627,10 +464,51 @@
     inset: 0;
 }
 
-/* Accessibility */
-@media (prefers-reduced-motion: reduce) {
-    .cosmic-controls {
-        animation: none;
+/* =========================================================
+   TOUCH DEVICES
+========================================================= */
+
+@media (hover: none) and (pointer: coarse) {
+    .cosmic-exit:hover {
+        transform: none;
+    }
+
+    .cosmic-exit:active {
+        transform: scale(.94);
+    }
+
+    .cosmic-control-button:hover {
+        transform: none;
+    }
+
+    .cosmic-control-button:active {
+        transform: scale(.97);
     }
 }
 
+/* =========================================================
+   ACCESSIBILITY
+========================================================= */
+
+@media (prefers-reduced-motion: reduce) {
+    .cosmic-controls,
+    .cosmic-heading,
+    .cosmic-hud {
+        animation: none;
+    }
+
+    .cosmic-exit,
+    .cosmic-control-button {
+        transition: none;
+    }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+    .cosmic-hud,
+    .cosmic-controls,
+    .cosmic-exit {
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+        background: rgba(8, 12, 27, .96);
+    }
+}
