@@ -23,7 +23,7 @@
         maxDelta: 0.05,
         maxBursts: 12,
         maxMeteors: 24,
-        galaxyParticles: 100000,
+        galaxyParticles: 200000,
         burstReferenceFps: 60
     };
 
