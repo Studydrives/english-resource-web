@@ -1,6 +1,7 @@
-import { createResourceManager, clamp } from './three-utils.js';
+import { createResourceManager } from './three-utils.js';
 import { createSceneExperience } from './scenes.js';
 import { updateBlackHole } from './black-hole.js';
+import { createPointerControls } from './three-controls.js';
 
     function createRenderer(
         THREE,
@@ -85,15 +86,6 @@ import { updateBlackHole } from './black-hole.js';
         let reducedMotion = false;
 
         const listeners = [];
-
-        const pointer = {
-            active: false,
-            previousX: 0,
-            previousY: 0,
-            rotationX: Math.asin(18 / Math.sqrt(18 * 18 + 72 * 72)),
-            rotationY: 0,
-            sensitivity: 0.005
-        };
 
         const clock = new THREE.Clock(false);
 
@@ -351,6 +343,8 @@ import { updateBlackHole } from './black-hole.js';
             camera.lookAt(0, 0, 0);
         }
 
+        const pointerControls = createPointerControls({ canvasHost: shell.canvasHost, camera: experience.camera, requestRender, updateCamera, isDisposed: () => disposed, isContextLost: () => contextLost, isReducedMotion: () => reducedMotion });
+
         /* -----------------------------------------------------
            ANIMATION LOOP
         ----------------------------------------------------- */
@@ -451,93 +445,6 @@ import { updateBlackHole } from './black-hole.js';
         }
 
         /* -----------------------------------------------------
-           POINTER INTERACTION
-        ----------------------------------------------------- */
-
-        function handlePointerDown(event) {
-            if (
-                event.button !== 0 ||
-                disposed
-            ) {
-                return;
-            }
-
-            pointer.active = true;
-
-            pointer.previousX = event.clientX;
-            pointer.previousY = event.clientY;
-
-            shell.canvasHost.setPointerCapture?.(
-                event.pointerId
-            );
-        }
-
-        function handlePointerMove(event) {
-            if (!pointer.active || disposed) {
-                return;
-            }
-
-            const deltaX =
-                event.clientX - pointer.previousX;
-
-            const deltaY =
-                event.clientY - pointer.previousY;
-
-            pointer.previousX = event.clientX;
-            pointer.previousY = event.clientY;
-
-            pointer.rotationY +=
-            deltaX * pointer.sensitivity;
-            
-            pointer.rotationX = clamp(
-                pointer.rotationX + deltaY * pointer.sensitivity,
-                -1.52,
-                1.52
-            );
-            
-            pointer.rotationY = (
-                pointer.rotationY + Math.PI * 2
-            ) % (Math.PI * 2);
-
-            if (reducedMotion) {
-                updateCamera(1);
-            }
-
-            requestRender();
-        }
-
-        function handlePointerUp() {
-            pointer.active = false;
-        }
-
-        function handleWheel(event) {
-            if (
-                disposed ||
-                contextLost
-            ) {
-                return;
-            }
-            event.preventDefault()
-
-            const current =
-                experience.camera.position.length();
-
-            const zoomFactor = Math.exp(
-                event.deltaY * 0.0012
-            );
-            
-            const next = clamp(
-                current * zoomFactor,
-                12,
-                160
-            );
-
-            experience.camera.position.setLength(next);
-
-            requestRender();
-        }
-
-        /* -----------------------------------------------------
            VISIBILITY STATE
         ----------------------------------------------------- */
 
@@ -629,31 +536,31 @@ import { updateBlackHole } from './black-hole.js';
         addListener(
             shell.canvasHost,
             'pointerdown',
-            handlePointerDown
+            pointerControls.handlePointerDown
         );
 
         addListener(
             shell.canvasHost,
             'pointermove',
-            handlePointerMove
+            pointerControls.handlePointerMove
         );
 
         addListener(
             shell.canvasHost,
             'pointerup',
-            handlePointerUp
+            pointerControls.handlePointerUp
         );
 
         addListener(
             shell.canvasHost,
             'pointercancel',
-            handlePointerUp
+            pointerControls.handlePointerUp
         );
 
         addListener(
             shell.canvasHost,
             'lostpointercapture',
-            handlePointerUp
+            pointerControls.handlePointerUp
         );
 
         addListener(
@@ -706,7 +613,7 @@ import { updateBlackHole } from './black-hole.js';
 
             cancelFrame();
 
-            pointer.active = false;
+            pointerControls.reset();
 
             listeners.forEach((removeListener) => {
                 try {
