@@ -1,5 +1,5 @@
 import { random, createGeometry, createMaterial } from './three-utils.js';
-import { createGlow } from './three-textures.js';
+import { createGlow, createGlowTexture } from './three-textures.js';
 
 const DISK_VERTEX_SHADER = `
     varying vec2 vUv;
@@ -137,7 +137,7 @@ const HORIZON_FRAGMENT_SHADER = `
         vec3 optical = mix(cool, warm, 0.5 + 0.5 * sin(longitude * 3.0 + uTime * 0.12));
         vec3 color = optical * (caustic * 0.52 + rim * 0.11);
         float alpha = clamp(caustic * 0.62 + rim * 0.12, 0.0, 0.7);
-        gl_FragColor = vec4(color, alpha);
+        gl_FragColor = vec4(color, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
     }
@@ -264,7 +264,7 @@ const HORIZON_FRAGMENT_SHADER = `
 
     const jetMist = [-1, 1].map(direction => {
         const mist = new THREE.Sprite(createMaterial(manager, new THREE.SpriteMaterial({
-            map: createGlow(THREE, manager, '#8fcaff', 32, 0.32).material.map,
+            map: createGlowTexture(THREE, manager, '#8fcaff'),
             color: 0x8fcaff, transparent: true, opacity: 0.12,
             blending: THREE.AdditiveBlending, depthWrite: false
         })));
