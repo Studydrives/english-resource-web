@@ -89,5 +89,16 @@ export function createPointerControls({ canvasHost, camera, requestRender, updat
 
 
 
-    return { handlePointerDown, handlePointerMove, handlePointerUp, handleWheel, reset() { pointer.active = false; } };
+    return {
+        handlePointerDown,
+        handlePointerMove,
+        handlePointerUp,
+        handleWheel,
+        getRotation() {
+            return { rotationX: pointer.rotationX, rotationY: pointer.rotationY };
+        },
+        reset() {
+            pointer.active = false;
+        }
+    };
 }
