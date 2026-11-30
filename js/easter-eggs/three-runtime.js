@@ -307,44 +307,7 @@ import { createPointerControls } from './three-controls.js';
            CAMERA UPDATE
         ----------------------------------------------------- */
 
-        function updateCamera(delta) {
-            const camera = experience.camera;
-            const { rotationX, rotationY } = pointerControls.getRotation();
-        
-            const radius = camera.position.length();
-        
-            const targetX =
-                radius *
-                Math.sin(rotationY) *
-                Math.cos(rotationX);
-        
-            const targetY =
-                radius *
-                Math.sin(rotationX);
-        
-            const targetZ =
-                radius *
-                Math.cos(rotationY) *
-                Math.cos(rotationX);
-        
-            const interpolation = Math.min(
-                1,
-                delta * 8
-            );
-        
-            camera.position.x +=
-                (targetX - camera.position.x) * interpolation;
-        
-            camera.position.y +=
-                (targetY - camera.position.y) * interpolation;
-        
-            camera.position.z +=
-                (targetZ - camera.position.z) * interpolation;
-        
-            camera.lookAt(0, 0, 0);
-        }
-
-        const pointerControls = createPointerControls({ canvasHost: shell.canvasHost, camera: experience.camera, requestRender, updateCamera, isDisposed: () => disposed, isContextLost: () => contextLost, isReducedMotion: () => reducedMotion });
+        const pointerControls = createPointerControls({ canvasHost: shell.canvasHost, camera: experience.camera, requestRender, isDisposed: () => disposed, isContextLost: () => contextLost, isReducedMotion: () => reducedMotion });
 
         /* -----------------------------------------------------
            ANIMATION LOOP
@@ -393,7 +356,7 @@ import { createPointerControls } from './three-controls.js';
                     );
                 }
 
-                updateCamera(delta);
+                pointerControls.updateCamera(delta);
             }
 
             renderScene();
