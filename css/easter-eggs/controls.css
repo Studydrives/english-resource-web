@@ -196,28 +196,6 @@
         0 0 18px rgba(105, 160, 255, 1);
 }
 
-.cosmic-storm-button {
-    color: #ffd4b0;
-    border-color: rgba(255, 153, 105, 0.3);
-    background: rgba(255, 105, 65, 0.08);
-}
-
-.cosmic-storm-button:hover,
-.cosmic-storm-button.is-active {
-    color: #ffffff;
-    border-color: rgba(255, 160, 115, 0.7);
-
-    background: rgba(255, 105, 65, 0.2);
-
-    box-shadow:
-        0 0 24px rgba(255, 105, 65, 0.16);
-}
-
-.cosmic-storm-button::before {
-    background: #ffad7b;
-    box-shadow: 0 0 10px #ff8b5b;
-}
-
 @keyframes cosmic-controls-enter {
     from {
         opacity: 0;
