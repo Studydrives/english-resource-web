@@ -281,26 +281,21 @@ import { createPointerControls } from './three-controls.js';
 
             const galaxy = experience.galaxy;
 
-            galaxy.particles.rotation.y +=
-                delta * 0.018 * speed;
+            // Galactic rotation is deliberately slow; the stellar disk, dust lanes,
+            // and halo move at different rates to preserve depth and scale.
+            galaxy.particles.rotation.y += delta * 0.006 * speed;
+            galaxy.armDust.rotation.y += delta * 0.0045 * speed;
+            galaxy.halo.rotation.y -= delta * 0.0012 * speed;
+            galaxy.core.rotation.y += delta * 0.025 * speed;
+            galaxy.coreGlow.material.rotation += delta * 0.008;
+            galaxy.innerGlow.material.rotation -= delta * 0.006;
 
-            galaxy.core.rotation.y +=
-                delta * 0.09 * speed;
+            galaxy.dustClouds.forEach((cloud, index) => {
+                cloud.material.rotation += delta * (index % 2 ? 0.002 : -0.002);
+            });
 
-            galaxy.coreGlow.material.rotation +=
-                delta * 0.025;
-
-            galaxy.innerGlow.material.rotation -=
-                delta * 0.02;
-
-            galaxy.dust.rotation.y -=
-                delta * 0.012 * speed;
-
-            galaxy.nebulae.forEach((nebula, index) => {
-                nebula.material.opacity =
-                    0.12 +
-                    Math.sin(elapsed * 0.6 + index) *
-                    0.07;
+            galaxy.starFormingRegions.forEach((region, index) => {
+                region.material.opacity = 0.22 + 0.06 * Math.sin(elapsed * 0.34 + index * 1.7);
             });
         }
 
