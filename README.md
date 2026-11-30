@@ -1,71 +1,89 @@
-
 # HUFLIT English Learning Hub
 
-A bilingual English learning platform designed to help students improve their English skills through study materials, interactive quizzes, and learning support tools.
-
-## Overview
-
-HUFLIT English Learning Hub provides an accessible online learning environment where students can explore English learning resources, review academic content, practice their knowledge, and share feedback.
-
-The platform features a clean, responsive interface designed for both desktop and mobile devices.
+A bilingual English learning platform that brings together study materials, interactive quizzes, document viewing, and learning support tools for students.
 
 ## Features
 
-- **Bilingual Study Materials:** 25 learning resources presented in Vietnamese and English.
-- **Search and Filtering:** Find learning materials using keywords and category filters.
+- **Bilingual Study Materials:** 25 learning resources in Vietnamese and English.
+- **Search and Filtering:** Find resources by keyword and category.
 - **Document Viewer:** Read learning materials directly on the website.
-- **Interactive Quiz:** Complete a five-question quiz to review knowledge.
-- **Learning Assistant:** Chatbot interface for learning-related questions.
+- **Interactive Quiz:** Five-question knowledge checks.
+- **Learning Assistant:** Chatbot for learning-related questions.
 - **Feedback and Survey:** Submit feedback and participate in user experience surveys.
-- **Responsive Design:** Interface optimized for different screen sizes.
+- **Cosmic Easter Egg:** An interactive Three.js experience with three randomly selected scenes: Solar System, Spiral Galaxy, and Black Hole.
+- **Responsive Interface:** Layouts for desktop, tablet, and mobile devices.
 
 ## Technologies
 
-- HTML5
-- CSS3
-- JavaScript
+- HTML5, CSS3, JavaScript
+- Three.js 0.180.0 (loaded on demand)
 - Tailwind CSS
 - Font Awesome
 - Google Fonts
 
 ## Project Structure
 
-    english-resource-web/
-    ├── index.html
-    ├── css/
-    │   └── style.css
-    └── js/
-        ├── main.js
-        ├── resources.js
-        ├── search.js
-        ├── document-viewer.js
-        ├── quiz.js
-        ├── survey.js
-        ├── feedback.js
-        └── chatbot.js
+```text
+english-resource-web/
+├── .github/
+│   └── workflows/
+│       └── compile-survey.yml
+├── css/
+│   ├── base.css
+│   ├── pages/
+│   │   └── home.css
+│   ├── layout.css
+│   ├── responsive.css
+│   ├── components.css
+│   ├── chatbot.css
+│   ├── sections.css
+│   ├── easter-egg.css
+│   └── easter-eggs/
+│       ├── effects.css
+│       ├── solar-system.css
+│       ├── galaxy.css
+│       ├── responsive.css
+│       └── controls.css
+├── js/
+│   ├── main.js
+│   ├── resources.js
+│   ├── search.js
+│   ├── document-viewer.js
+│   ├── quiz.js
+│   ├── survey.js
+│   ├── feedback.js
+│   ├── chatbot.js
+│   └── easter-egg.js
+├── submissions/
+├── index.html
+├── README.md
+└── survey-report.md
+```
+
+### Stylesheet organization
+
+The page loads the modular stylesheets listed in `index.html`. The cosmic experience styles are grouped behind `css/easter-egg.css`, which imports shared effects, scene-specific Solar System and Galaxy styles, responsive rules, and controls.
+
+The old standalone `css/style.css` stylesheet is not loaded by the application; it has been removed rather than kept as a misleading alternate source of styles.
 
 ## Getting Started
 
-### 1. Clone the repository
+1. Clone the repository:
 
-    git clone https://github.com/Studydrives/english-resource-web.git
+   ```bash
+   git clone https://github.com/Thang4869/english-resource-web.git
+   cd english-resource-web
+   ```
 
-### 2. Navigate to the project directory
+2. Open `index.html` in a browser, or use the Live Server extension in Visual Studio Code.
 
-    cd english-resource-web
-
-### 3. Run the website
-
-Open `index.html` directly in your browser or use the Live Server extension in Visual Studio Code.
-
-**Note:** An active Internet connection is required to load external resources from CDNs.
+An active Internet connection is required for external CDN resources, Google Fonts, and the on-demand Three.js module.
 
 ## Project Goal
 
-To provide students with a simple and convenient platform for learning English, accessing bilingual study materials, practicing knowledge, and improving their learning experience.
+To provide students with a convenient bilingual environment for accessing learning materials, practicing English, and sharing feedback.
 
 ---
 
-**HUFLIT English Learning Hub**
-
+**HUFLIT English Learning Hub**  
 *Learn. Practice. Improve.*
