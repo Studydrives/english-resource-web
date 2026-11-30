@@ -14,54 +14,57 @@ const DISK_FRAGMENT_SHADER = `
     uniform float uTime;
     uniform vec3 uCameraDirection;
     uniform float uExposure;
-
-    float hash(vec2 p) {
-        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
-    }
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
     float noise(vec2 p) {
-        vec2 i = floor(p);
-        vec2 f = fract(p);
+        vec2 i = floor(p), f = fract(p);
         f = f * f * (3.0 - 2.0 * f);
         return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
                    mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
     }
     float fbm(vec2 p) {
-        float value = 0.0;
-        float amplitude = 0.5;
+        float value = 0.0, amplitude = 0.5;
         for (int i = 0; i < 5; i++) {
             value += noise(p) * amplitude;
-            p *= 2.03;
-            amplitude *= 0.5;
+            p = mat2(1.62, -1.18, 1.18, 1.62) * p + 0.17;
+            amplitude *= 0.52;
         }
         return value;
+    }
+    vec3 thermalColor(float t) {
+        vec3 red = vec3(0.34, 0.025, 0.012);
+        vec3 orange = vec3(1.0, 0.24, 0.045);
+        vec3 gold = vec3(1.0, 0.69, 0.28);
+        vec3 white = vec3(1.0, 0.94, 0.82);
+        vec3 c = mix(red, orange, smoothstep(0.0, 0.35, t));
+        c = mix(c, gold, smoothstep(0.3, 0.72, t));
+        return mix(c, white, smoothstep(0.72, 1.0, t));
     }
     void main() {
         vec2 p = (vUv - 0.5) * 32.0;
         float radius = length(p);
-        if (radius < 5.7 || radius > 15.8) discard;
+        if (radius < 5.58 || radius > 15.9) discard;
         float angle = atan(p.y, p.x);
-        float normalizedRadius = clamp((radius - 5.7) / 10.1, 0.0, 1.0);
-        float kepler = 1.9 / pow(max(radius, 5.8), 1.5);
-        float swirl = angle - uTime * kepler * 3.2;
-        vec2 flow = vec2(cos(swirl), sin(swirl)) * radius;
-        float filaments = fbm(vec2(swirl * 5.0, radius * 1.55 - uTime * 0.8) + flow * 0.13);
-        float turbulence = fbm(p * 0.82 + vec2(uTime * 0.13, -uTime * 0.21));
-        float bands = 0.55 + 0.45 * sin(swirl * 13.0 + filaments * 8.0);
-        float plasma = smoothstep(0.16, 0.9, filaments * 0.68 + turbulence * 0.48) * bands;
-        float innerHeat = 1.0 - smoothstep(0.0, 0.58, normalizedRadius);
-        vec3 cold = vec3(0.48, 0.72, 1.0);
-        vec3 whiteHot = vec3(0.88, 0.96, 1.0);
-        vec3 gold = vec3(1.0, 0.53, 0.19);
-        vec3 ember = vec3(0.42, 0.055, 0.018);
-        vec3 heat = mix(whiteHot, gold, smoothstep(0.08, 0.42, normalizedRadius));
-        heat = mix(heat, ember, smoothstep(0.55, 1.0, normalizedRadius));
+        float radial = clamp((radius - 5.58) / 10.32, 0.0, 1.0);
+        float orbitalRate = 2.1 / pow(max(radius, 5.7), 1.5);
+        float flowAngle = angle - uTime * orbitalRate * 3.0;
+        vec2 flow = vec2(cos(flowAngle), sin(flowAngle)) * radius;
+        float turbulenceA = fbm(vec2(flowAngle * 4.1, radius * 1.7 - uTime * 0.85) + flow * 0.12);
+        float turbulenceB = fbm(p * 1.7 + vec2(-uTime * 0.22, uTime * 0.13));
+        float filaments = fbm(vec2(flowAngle * 8.0 + turbulenceA * 2.4, radius * 2.3 - uTime * 0.42));
+        float clumps = smoothstep(0.24, 0.78, turbulenceA * 0.52 + turbulenceB * 0.48);
+        float striation = 0.72 + 0.28 * sin(flowAngle * 17.0 + filaments * 10.0);
+        float plasma = clamp((0.18 + clumps * 0.82) * striation, 0.0, 1.0);
+        float heat = 1.0 - smoothstep(0.02, 0.88, radial);
+        vec3 color = thermalColor(clamp(heat * 0.76 + plasma * 0.42, 0.0, 1.0));
         vec3 tangent = normalize(vec3(-p.y, 0.0, p.x));
-        float doppler = dot(tangent, normalize(uCameraDirection));
-        float beaming = pow(max(0.12, 1.0 + doppler * 0.72), 2.1);
-        vec3 shifted = mix(heat, cold, smoothstep(0.08, 0.92, doppler) * 0.62);
-        float radialFade = smoothstep(5.7, 6.35, radius) * (1.0 - smoothstep(14.1, 15.8, radius));
-        float alpha = radialFade * (0.14 + plasma * 0.82) * beaming;
-        gl_FragColor = vec4(shifted * (0.32 + plasma * 2.4) * beaming * uExposure, alpha);
+        float doppler = clamp(dot(tangent, normalize(uCameraDirection)), -1.0, 1.0);
+        float beaming = pow(max(0.16, 1.0 + doppler * 0.68), 2.35);
+        color = mix(color, vec3(0.52, 0.72, 1.0), smoothstep(0.18, 0.88, doppler) * 0.38);
+        color = mix(color, vec3(1.0, 0.45, 0.2), smoothstep(-0.9, -0.2, doppler) * 0.22);
+        float edge = smoothstep(5.58, 6.05, radius) * (1.0 - smoothstep(14.5, 15.9, radius));
+        float alpha = edge * (0.12 + plasma * 0.76) * beaming;
+        float emission = (0.22 + heat * 0.9 + plasma * 1.35) * beaming * uExposure;
+        gl_FragColor = vec4(color * emission, alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
     }
@@ -126,6 +129,29 @@ export function createBlackHole(THREE, manager, scene) {
     disk.rotation.x = -Math.PI / 2;
     disk.renderOrder = 2;
     group.add(disk);
+
+    const outerDiskMaterial = createMaterial(manager, new THREE.ShaderMaterial({
+        vertexShader: DISK_VERTEX_SHADER,
+        fragmentShader: DISK_FRAGMENT_SHADER,
+        uniforms: {
+            uTime: { value: 0 },
+            uCameraDirection: { value: new THREE.Vector3(0, 0, 1) },
+            uExposure: { value: 0.3 }
+        },
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide
+    }));
+    const outerDisk = new THREE.Mesh(
+        createGeometry(manager, new THREE.PlaneGeometry(38, 38)),
+        outerDiskMaterial
+    );
+    outerDisk.rotation.x = -Math.PI / 2;
+    outerDisk.position.y = -0.035;
+    outerDisk.renderOrder = 1;
+    group.add(outerDisk);
+
 
     const lensMaterial = createMaterial(manager, new THREE.ShaderMaterial({
         vertexShader: LENS_VERTEX_SHADER,
@@ -216,15 +242,17 @@ export function createBlackHole(THREE, manager, scene) {
 
     scene.add(group);
     return {
-        group, core, disk, lens, glow, infallingMatter, infallData,
+        group, core, disk, outerDisk, lens, glow, infallingMatter, infallData,
         infallPositions, jets, jetData, jetPositions, jetCores
     };
 }
 
 export function updateBlackHole(blackHole, delta, elapsed, camera) {
-    const { disk, lens, infallData, infallPositions, infallingMatter, jetData, jetPositions, jets, glow } = blackHole;
-    disk.material.uniforms.uTime.value = elapsed;
-    disk.material.uniforms.uCameraDirection.value.copy(camera.position).normalize();
+    const { disk, outerDisk, lens, infallData, infallPositions, infallingMatter, jetData, jetPositions, jets, glow } = blackHole;
+    for (const material of [disk.material, outerDisk.material]) {
+        material.uniforms.uTime.value = elapsed;
+        material.uniforms.uCameraDirection.value.copy(camera.position).normalize();
+    }
     lens.material.uniforms.uTime.value = elapsed;
     lens.quaternion.copy(camera.quaternion);
     const direction = camera.position.clone().normalize();
