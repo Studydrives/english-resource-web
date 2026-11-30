@@ -2,7 +2,7 @@
  * HUFLIT English Hub
  * Home page — Hero and benefits presentation
  *
- * Responsive overrides remain in layout.css to preserve the shared cascade.
+ * Responsive overrides are isolated in ../responsive.css.
  */
 
 /* =========================================
