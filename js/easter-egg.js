@@ -22,7 +22,6 @@
         maxPixelRatio: 1.8,
         maxDelta: 0.05,
         galaxyParticles: 200000,
-        burstReferenceFps: 60
     };
 
     const COLORS = {
@@ -2372,8 +2371,6 @@
 
             listeners.length = 0;
             
-            experience.meteorShower?.dispose();
-
             /*
              * Release scene-owned GPU resources before disposing
              * the renderer or forcing the WebGL context to be lost.
