@@ -1,290 +1,168 @@
 import { random, randomColor, createGeometry, createMaterial } from './three-utils.js';
-import { createGlow } from './three-textures.js';
+import { createGlow, createNebulaTexture, createDustTexture } from './three-textures.js';
 
-export function createGalaxy(
-        THREE,
-        manager,
-        world,
-        CONFIG
-    ) {
-        const count = CONFIG.galaxyParticles;
+const ARMS = 4;
+const RADIUS = 34;
+const TAU = Math.PI * 2;
+const gaussian = () => {
+    const u = Math.max(Math.random(), 1e-7);
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(TAU * Math.random());
+};
 
-        const positions = new Float32Array(count * 3);
-        const colors = new Float32Array(count * 3);
-        const sizes = new Float32Array(count);
+function createStarField(THREE, manager, world, positions, colors, sizes, opacity) {
+    const geometry = createGeometry(manager, new THREE.BufferGeometry());
+    geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geometry.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+    const material = createMaterial(manager, new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        vertexColors: true, uniforms: { uOpacity: { value: opacity } },
+        vertexShader: `
+            attribute float aSize;
+            varying vec3 vColor;
+            varying float vDepth;
+            void main() {
+                vColor = color;
+                vec4 viewPosition = modelViewMatrix * vec4(position, 1.0);
+                vDepth = clamp(1.0 - length(viewPosition.xyz) / 125.0, 0.16, 1.0);
+                gl_PointSize = clamp(aSize * (260.0 / max(1.0, -viewPosition.z)), 1.0, 7.0);
+                gl_Position = projectionMatrix * viewPosition;
+            }
+        `,
+        fragmentShader: `
+            uniform float uOpacity;
+            varying vec3 vColor;
+            varying float vDepth;
+            void main() {
+                float r = length(gl_PointCoord - 0.5);
+                if (r > 0.5) discard;
+                float core = exp(-r * 23.0);
+                float halo = smoothstep(0.5, 0.04, r);
+                gl_FragColor = vec4(vColor, (core * 0.72 + halo * 0.28) * uOpacity * vDepth);
+                #include <tonemapping_fragment>
+                #include <colorspace_fragment>
+            }
+        `
+    }));
+    const points = new THREE.Points(geometry, material);
+    world.add(points);
+    return points;
+}
 
-        const palette = [
-            new THREE.Color('#83b9ff'),
-            new THREE.Color('#a68aff'),
-            new THREE.Color('#e5b9ff'),
-            new THREE.Color('#ffffff'),
-            new THREE.Color('#ffb7d8')
-        ];
+export function createGalaxy(THREE, manager, world, CONFIG) {
+    const count = Math.min(42000, Math.max(12000, Number(CONFIG.galaxyParticles) || 22000));
+    const bulgeCount = Math.floor(count * 0.23);
+    const haloCount = Math.floor(count * 0.09);
+    const positions = new Float32Array(count * 3);
+    const colors = new Float32Array(count * 3);
+    const sizes = new Float32Array(count);
+    const palette = ['#fff4dc', '#ffe5c1', '#c8dcff', '#8bbcff', '#e6c7ff', '#ffb8d2'].map(c => new THREE.Color(c));
 
-        const arms = 4;
-
-        for (let i = 0; i < count; i += 1) {
-            const arm = i % arms;
-
-            const distance =
-                Math.pow(Math.random(), 0.65) * 34;
-
-            const angle =
-                (arm / arms) * Math.PI * 2 +
-                distance * 0.21 +
-                random(-0.32, 0.32);
-
-            const spread = Math.pow(
-                distance / 34,
-                0.8
-            );
-
-            const index = i * 3;
-
-            positions[index] =
-                Math.cos(angle) * distance +
-                random(-1.8, 1.8) * spread;
-
-            positions[index + 1] =
-                random(-1.2, 1.2) * spread;
-
-            positions[index + 2] =
-                Math.sin(angle) * distance +
-                random(-1.8, 1.8) * spread;
-
-            const color = randomColor(palette);
-
-            const distanceFactor = 1 - distance / 50;
-
-            colors[index] =
-                color.r * distanceFactor;
-
-            colors[index + 1] =
-                color.g * distanceFactor;
-
-            colors[index + 2] =
-                color.b * distanceFactor;
-
-            sizes[i] = random(0.35, 1.8);
+    for (let i = 0; i < count; i += 1) {
+        const o = i * 3;
+        let x, y, z, color, size;
+        if (i < bulgeCount) {
+            const r = Math.pow(Math.random(), 1.8) * 9.2;
+            const a = random(0, TAU);
+            x = Math.cos(a) * r; z = Math.sin(a) * r;
+            y = gaussian() * (1.55 * (1 - r / 12));
+            color = new THREE.Color('#fff0d2').lerp(randomColor(palette), random(0.02, 0.2));
+            size = random(0.65, 2.0) * (1 - r / 14);
+        } else if (i < bulgeCount + haloCount) {
+            const r = random(25, 58), cy = random(-1, 1), ring = Math.sqrt(1 - cy * cy), a = random(0, TAU);
+            x = Math.cos(a) * ring * r; y = cy * r * 0.38; z = Math.sin(a) * ring * r;
+            color = randomColor([palette[0], palette[1], palette[2], palette[4]]);
+            size = random(0.22, 0.7);
+        } else {
+            const arm = Math.floor(Math.random() * ARMS);
+            const r = 4.5 + Math.pow(Math.random(), 0.78) * (RADIUS - 4.5);
+            const armAngle = arm * TAU / ARMS + Math.log(r / 4.5) * 2.35;
+            const scatter = gaussian() * (0.48 + r * 0.026);
+            const angle = armAngle + scatter / Math.max(r, 4);
+            const finalRadius = Math.max(3.2, r + gaussian() * (0.48 + r * 0.018));
+            x = Math.cos(angle) * finalRadius; z = Math.sin(angle) * finalRadius;
+            y = gaussian() * (0.2 + r * 0.012);
+            color = Math.random() < 0.19
+                ? new THREE.Color('#8fcaff').lerp(randomColor(palette), random(0.05, 0.3))
+                : randomColor(palette);
+            size = random(0.26, 1.05) * (0.72 + (1 - r / 48) * 0.42);
         }
-
-        const geometry = createGeometry(
-            manager,
-            new THREE.BufferGeometry()
-        );
-
-        geometry.setAttribute(
-            'position',
-            new THREE.BufferAttribute(positions, 3)
-        );
-
-        geometry.setAttribute(
-            'color',
-            new THREE.BufferAttribute(colors, 3)
-        );
-
-        geometry.setAttribute(
-            'aSize',
-            new THREE.BufferAttribute(sizes, 1)
-        );
-
-        const material = createMaterial(
-            manager,
-            new THREE.ShaderMaterial({
-                transparent: true,
-                depthWrite: false,
-                blending: THREE.AdditiveBlending,
-
-                vertexShader: `
-                    attribute float aSize;
-                    varying vec3 vColor;
-
-                    void main() {
-                        vColor = color;
-
-                        vec4 mvPosition =
-                            modelViewMatrix *
-                            vec4(position, 1.0);
-
-                        gl_PointSize = clamp(
-                            aSize * (240.0 / -mvPosition.z),
-                            1.0,
-                            8.0
-                        );
-
-                        gl_Position =
-                            projectionMatrix * mvPosition;
-                    }
-                `,
-
-                fragmentShader: `
-                    varying vec3 vColor;
-
-                    void main() {
-                        vec2 centered =
-                            gl_PointCoord - vec2(0.5);
-
-                        float distanceFromCenter =
-                            length(centered);
-
-                        if (distanceFromCenter > 0.5) {
-                            discard;
-                        }
-
-                        float glow = smoothstep(
-                            0.5,
-                            0.05,
-                            distanceFromCenter
-                        );
-
-                        gl_FragColor = vec4(
-                            vColor,
-                            glow * 0.95
-                        );
-                    }
-                `,
-
-                vertexColors: true
-            })
-        );
-
-        const particles = new THREE.Points(
-            geometry,
-            material
-        );
-
-        world.add(particles);
-
-        const coreGeometry = createGeometry(
-            manager,
-            new THREE.SphereGeometry(
-                2.2,
-                64,
-                64
-            )
-        );
-
-        const coreMaterial = createMaterial(
-            manager,
-            new THREE.MeshBasicMaterial({
-                color: 0xffd7f2
-            })
-        );
-
-        const core = new THREE.Mesh(
-            coreGeometry,
-            coreMaterial
-        );
-
-        world.add(core);
-
-        const coreGlow = createGlow(
-            THREE,
-            manager,
-            '#b98cff',
-            22,
-            0.95
-        );
-
-        world.add(coreGlow);
-
-        const innerGlow = createGlow(
-            THREE,
-            manager,
-            '#fff0ff',
-            9,
-            0.85
-        );
-
-        world.add(innerGlow);
-
-        const nebulaColors = [
-            '#563caa',
-            '#7b3b9f',
-            '#315fba',
-            '#c05caa'
-        ];
-
-        const nebulae = [];
-
-        for (let i = 0; i < 14; i += 1) {
-            const glow = createGlow(
-                THREE,
-                manager,
-                randomColor(nebulaColors),
-                random(9, 19),
-                random(0.08, 0.22)
-            );
-
-            const angle = random(
-                0,
-                Math.PI * 2
-            );
-
-            const distance = random(10, 32);
-
-            glow.position.set(
-                Math.cos(angle) * distance,
-                random(-2, 2),
-                Math.sin(angle) * distance
-            );
-
-            world.add(glow);
-
-            nebulae.push(glow);
-        }
-
-        const dustCount = 12000;
-
-        const dustPositions = new Float32Array(
-            dustCount * 3
-        );
-
-        for (let i = 0; i < dustCount; i += 1) {
-            const index = i * 3;
-
-            dustPositions[index] = random(-48, 48);
-            dustPositions[index + 1] = random(-10, 10);
-            dustPositions[index + 2] = random(-48, 48);
-        }
-
-        const dustGeometry = createGeometry(
-            manager,
-            new THREE.BufferGeometry()
-        );
-
-        dustGeometry.setAttribute(
-            'position',
-            new THREE.BufferAttribute(
-                dustPositions,
-                3
-            )
-        );
-
-        const dustMaterial = createMaterial(
-            manager,
-            new THREE.PointsMaterial({
-                color: 0x9c9acb,
-                size: 0.08,
-                transparent: true,
-                opacity: 0.38,
-                depthWrite: false
-            })
-        );
-
-        const dust = new THREE.Points(
-            dustGeometry,
-            dustMaterial
-        );
-
-        world.add(dust);
-
-        return {
-            particles,
-            core,
-            coreGlow,
-            innerGlow,
-            nebulae,
-            dust
-        };
+        positions[o] = x; positions[o + 1] = y; positions[o + 2] = z;
+        const fade = i >= bulgeCount + haloCount ? 1 - Math.pow(Math.max(0, Math.hypot(x, z) / 45), 1.7) * 0.72 : 1;
+        colors[o] = color.r * fade; colors[o + 1] = color.g * fade; colors[o + 2] = color.b * fade;
+        sizes[i] = size;
     }
+
+    const particles = createStarField(THREE, manager, world, positions, colors, sizes, 0.94);
+    const core = new THREE.Mesh(
+        createGeometry(manager, new THREE.SphereGeometry(2.55, 64, 64)),
+        createMaterial(manager, new THREE.MeshBasicMaterial({ color: 0xffe8c9 }))
+    );
+    world.add(core);
+    const coreGlow = createGlow(THREE, manager, '#ffc98c', 17, 0.42);
+    const innerGlow = createGlow(THREE, manager, '#fff0d8', 7.5, 0.56);
+    world.add(coreGlow, innerGlow);
+
+    // Dense, dark interstellar dust follows the leading edges of the spiral arms.
+    const dustCount = 6200, dustPositions = new Float32Array(dustCount * 3);
+    const dustColors = new Float32Array(dustCount * 3);
+    const darkPalette = ['#111827', '#1c2639', '#34283b'].map(c => new THREE.Color(c));
+    for (let i = 0; i < dustCount; i += 1) {
+        const o = i * 3, arm = Math.floor(Math.random() * ARMS), r = random(7.5, 32);
+        const angle = arm * TAU / ARMS + Math.log(r / 4.5) * 2.35 + random(-0.035, 0.012);
+        const shade = randomColor(darkPalette);
+        dustPositions[o] = Math.cos(angle) * r; dustPositions[o + 1] = random(-0.11, 0.11); dustPositions[o + 2] = Math.sin(angle) * r;
+        dustColors[o] = shade.r; dustColors[o + 1] = shade.g; dustColors[o + 2] = shade.b;
+    }
+    const dustGeometry = createGeometry(manager, new THREE.BufferGeometry());
+    dustGeometry.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
+    dustGeometry.setAttribute('color', new THREE.BufferAttribute(dustColors, 3));
+    const armDust = new THREE.Points(dustGeometry, createMaterial(manager, new THREE.PointsMaterial({
+        size: 0.17, vertexColors: true, transparent: true, opacity: 0.5, depthWrite: false, sizeAttenuation: true
+    })));
+    world.add(armDust);
+
+    const dustTexture = createDustTexture(THREE, manager), dustClouds = [];
+    for (let arm = 0; arm < ARMS; arm += 1) {
+        for (let segment = 0; segment < 3; segment += 1) {
+            const r = 13 + segment * 6.2, a = arm * TAU / ARMS + Math.log(r / 4.5) * 2.35;
+            const sprite = new THREE.Sprite(createMaterial(manager, new THREE.SpriteMaterial({
+                map: dustTexture, color: 0x53617a, transparent: true, opacity: 0.2, depthWrite: false
+            })));
+            sprite.position.set(Math.cos(a) * r, random(-0.1, 0.1), Math.sin(a) * r);
+            sprite.scale.set(random(8, 13), random(1.8, 3.2), 1);
+            sprite.material.rotation = a + 0.45;
+            world.add(sprite); dustClouds.push(sprite);
+        }
+    }
+
+    // Young, hot stars and compact H-II-like knots are embedded in the spiral arms.
+    const nebulaTexture = createNebulaTexture(THREE, manager, '#f18ab7', '#8c9cff');
+    const starFormingRegions = [];
+    for (let i = 0; i < 18; i += 1) {
+        const arm = i % ARMS, r = random(10, 31);
+        const a = arm * TAU / ARMS + Math.log(r / 4.5) * 2.35 + random(-0.12, 0.12);
+        const sprite = new THREE.Sprite(createMaterial(manager, new THREE.SpriteMaterial({
+            map: nebulaTexture, color: i % 3 === 0 ? 0xffa5ca : 0x91baff,
+            transparent: true, opacity: random(0.2, 0.38), blending: THREE.AdditiveBlending, depthWrite: false
+        })));
+        sprite.position.set(Math.cos(a) * r, random(-0.35, 0.35), Math.sin(a) * r);
+        const size = random(2.4, 5.2); sprite.scale.set(size * random(1.2, 1.8), size, 1);
+        world.add(sprite); starFormingRegions.push(sprite);
+    }
+
+    const haloPositions = new Float32Array(1800 * 3), haloColors = new Float32Array(1800 * 3);
+    for (let i = 0; i < 1800; i += 1) {
+        const o = i * 3, r = random(34, 62), a = random(0, TAU), c = new THREE.Color('#8299c2'), v = random(0.12, 0.42);
+        haloPositions[o] = Math.cos(a) * r; haloPositions[o + 1] = random(-12, 12); haloPositions[o + 2] = Math.sin(a) * r;
+        haloColors[o] = c.r * v; haloColors[o + 1] = c.g * v; haloColors[o + 2] = c.b * v;
+    }
+    const haloGeometry = createGeometry(manager, new THREE.BufferGeometry());
+    haloGeometry.setAttribute('position', new THREE.BufferAttribute(haloPositions, 3));
+    haloGeometry.setAttribute('color', new THREE.BufferAttribute(haloColors, 3));
+    const halo = new THREE.Points(haloGeometry, createMaterial(manager, new THREE.PointsMaterial({
+        size: 0.11, vertexColors: true, transparent: true, opacity: 0.45, depthWrite: false, sizeAttenuation: true
+    })));
+    world.add(halo);
+    return { particles, core, coreGlow, innerGlow, armDust, dustClouds, starFormingRegions, halo };
+}
