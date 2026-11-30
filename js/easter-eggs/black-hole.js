@@ -70,37 +70,6 @@ const DISK_FRAGMENT_SHADER = `
     }
 `;
 
-const LENS_VERTEX_SHADER = `
-    varying vec2 vUv;
-    void main() {
-        vUv = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }
-`;
-
-const LENS_FRAGMENT_SHADER = `
-    varying vec2 vUv;
-    uniform float uTime;
-    void main() {
-        vec2 p = (vUv - 0.5) * 2.0;
-        float r = length(p);
-        float photon = exp(-pow((r - 0.835) * 145.0, 2.0));
-        float shimmer = 0.82 + 0.18 * sin(uTime * 1.7 + atan(p.y, p.x) * 8.0);
-        float x = p.x;
-        float archCurve = 0.88 - 0.16 * x * x;
-        float upperArch = exp(-pow((p.y - archCurve) * 44.0, 2.0)) * (1.0 - smoothstep(0.55, 0.98, abs(x)));
-        float lowerArch = exp(-pow((p.y + archCurve) * 44.0, 2.0)) * (1.0 - smoothstep(0.55, 0.98, abs(x)));
-        float arch = upperArch + lowerArch;
-        float ring = photon * shimmer;
-        vec3 color = vec3(0.55, 0.78, 1.0) * arch + vec3(1.0, 0.83, 0.58) * ring;
-        float alpha = clamp(arch * 0.72 + ring * 0.98, 0.0, 1.0);
-        if (alpha < 0.012) discard;
-        gl_FragColor = vec4(color * (1.25 + ring * 1.8), alpha);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-    }
-`;
-
 export function createBlackHole(THREE, manager, scene) {
     const group = new THREE.Group();
 
