@@ -389,3 +389,110 @@ export const randomColor = (colors) =>
 
         return belt;
     }
+
+
+/* =========================================================
+   MULTI-LAYER DEEP SPACE BACKGROUND
+========================================================= */
+export function createDeepSpaceBackground(THREE, manager, scene) {
+    const background = new THREE.Group();
+    const layerConfigs = [
+        { count: 2600, radius: 115, size: 0.34, opacity: 0.52, speed: 0.00055 },
+        { count: 1900, radius: 165, size: 0.52, opacity: 0.76, speed: 0.00125 },
+        { count: 1200, radius: 215, size: 0.78, opacity: 0.94, speed: 0.0021 }
+    ];
+    const palette = ['#ffffff', '#b8d8ff', '#d6c8ff', '#ffe1d0', '#8caeff'];
+
+    layerConfigs.forEach((config, layerIndex) => {
+        const positions = new Float32Array(config.count * 3);
+        const colors = new Float32Array(config.count * 3);
+        for (let i = 0; i < config.count; i += 1) {
+            const theta = Math.random() * Math.PI * 2;
+            const y = random(-1, 1);
+            const ring = Math.sqrt(1 - y * y);
+            const radius = random(config.radius * 0.72, config.radius);
+            const offset = i * 3;
+            positions[offset] = Math.cos(theta) * ring * radius;
+            positions[offset + 1] = y * radius;
+            positions[offset + 2] = Math.sin(theta) * ring * radius;
+            const color = new THREE.Color(randomColor(palette));
+            colors[offset] = color.r;
+            colors[offset + 1] = color.g;
+            colors[offset + 2] = color.b;
+        }
+        const geometry = createGeometry(manager, new THREE.BufferGeometry());
+        geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        const material = createMaterial(manager, new THREE.PointsMaterial({
+            size: config.size,
+            vertexColors: true,
+            transparent: true,
+            opacity: config.opacity,
+            sizeAttenuation: true,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending
+        }));
+        const layer = new THREE.Points(geometry, material);
+        layer.userData.rotationSpeed = config.speed;
+        layer.userData.layerIndex = layerIndex;
+        background.add(layer);
+    });
+
+    const makeRadialTexture = (inner, outer, dark = false) => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 256;
+        const context = canvas.getContext('2d');
+        const gradient = context.createRadialGradient(128, 128, 4, 128, 128, 126);
+        gradient.addColorStop(0, inner);
+        gradient.addColorStop(0.42, outer);
+        gradient.addColorStop(1, dark ? 'rgba(0,0,0,0)' : 'rgba(0,0,0,0)');
+        context.fillStyle = gradient;
+        context.fillRect(0, 0, 256, 256);
+        return createTexture(manager, new THREE.CanvasTexture(canvas));
+    };
+
+    const nebulaTextures = [
+        makeRadialTexture('rgba(83,153,255,0.28)', 'rgba(45,93,190,0.13)'),
+        makeRadialTexture('rgba(177,105,255,0.25)', 'rgba(110,65,185,0.12)'),
+        makeRadialTexture('rgba(255,133,190,0.19)', 'rgba(174,75,140,0.09)')
+    ];
+    const nebulaColors = [0x8dbdff, 0xc6a0ff, 0xffb6d8];
+    for (let i = 0; i < 12; i += 1) {
+        const textureIndex = i % nebulaTextures.length;
+        const sprite = new THREE.Sprite(createMaterial(manager, new THREE.SpriteMaterial({
+            map: nebulaTextures[textureIndex],
+            color: nebulaColors[textureIndex],
+            transparent: true,
+            opacity: random(0.22, 0.43),
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+        })));
+        const angle = random(0, Math.PI * 2);
+        const elevation = random(-0.72, 0.72);
+        const radius = random(90, 175);
+        sprite.position.set(Math.cos(angle) * radius, elevation * radius, Math.sin(angle) * radius);
+        const size = random(24, 58);
+        sprite.scale.set(size * random(1.2, 2.0), size, 1);
+        background.add(sprite);
+    }
+
+    const dustTexture = makeRadialTexture('rgba(4,8,19,0.48)', 'rgba(7,12,26,0.23)', true);
+    for (let i = 0; i < 7; i += 1) {
+        const dust = new THREE.Sprite(createMaterial(manager, new THREE.SpriteMaterial({
+            map: dustTexture,
+            color: 0x26344f,
+            transparent: true,
+            opacity: 0.32,
+            depthWrite: false
+        })));
+        const angle = (i / 7) * Math.PI * 2 + 0.4;
+        dust.position.set(Math.cos(angle) * 120, random(-35, 35), Math.sin(angle) * 120);
+        dust.scale.set(random(70, 115), random(15, 30), 1);
+        dust.material.rotation = random(-0.8, 0.8);
+        background.add(dust);
+    }
+
+    scene.add(background);
+    return background;
+}
