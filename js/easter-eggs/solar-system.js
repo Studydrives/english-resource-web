@@ -16,7 +16,8 @@ export function createSolarSystem(
         solar.sun = createSun(
             THREE,
             manager,
-            world
+            world,
+            createGlow
         );
 
         const planetData = [
