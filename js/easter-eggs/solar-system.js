@@ -1,5 +1,5 @@
 import { random, createGeometry, createMaterial, createOrbit, createSun, createRing, createAsteroidBelt } from './three-utils.js';
-import { createPlanetTexture } from './three-textures.js';
+import { createPlanetTexture, createGlow } from './three-textures.js';
 
 export function createSolarSystem(
         THREE,
