@@ -697,3 +697,6 @@ function initializeChatbot() {
 }
 
 document.addEventListener('DOMContentLoaded', initializeChatbot);
+
+
+window.toggleChat = toggleChat;
