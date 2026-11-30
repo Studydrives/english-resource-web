@@ -15,6 +15,7 @@ export function createSceneExperience(THREE, type, manager, CONFIG) {
     camera.position.set(0, 18, 72);
     camera.lookAt(0, 0, 0);
 
+    if (type === 'galaxy') { camera.position.set(0, 29, 86); camera.lookAt(0, 0, 0); }
     const starfield = createDeepSpaceBackground(THREE, manager, scene);
     let solar = null;
     let galaxy = null;
@@ -25,7 +26,7 @@ export function createSceneExperience(THREE, type, manager, CONFIG) {
         solar = createSolarSystem(THREE, manager, world);
     }
     if (type === 'galaxy') {
-        world.rotation.x = -0.32;
+        world.rotation.x = -0.18;
         galaxy = createGalaxy(THREE, manager, world, CONFIG);
     }
     if (type === 'black-hole') {
