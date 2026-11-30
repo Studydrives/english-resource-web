@@ -1,4 +1,4 @@
-import { random, randomColor, clamp, createGeometry, createMaterial, createPlanetTexture, createGlow, createStarfield, createOrbit, createSun, createRing, createAsteroidBelt } from './three-utils.js';
+import { random, createGeometry, createMaterial, createPlanetTexture, createOrbit, createSun, createRing, createAsteroidBelt } from './three-utils.js';
 
 export function createSolarSystem(
         THREE,
@@ -249,7 +249,3 @@ export function createSolarSystem(
 
         return solar;
     }
-
-    /* =========================================================
-       SPIRAL GALAXY
-    ========================================================= */
