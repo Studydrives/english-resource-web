@@ -1,4 +1,5 @@
-import { random, randomColor, createGeometry, createMaterial, createGlow } from './three-utils.js';
+import { random, randomColor, createGeometry, createMaterial } from './three-utils.js';
+import { createGlow } from './three-textures.js';
 
 export function createGalaxy(
         THREE,
