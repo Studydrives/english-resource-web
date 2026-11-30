@@ -216,7 +216,8 @@ export const randomColor = (colors) =>
     export function createSun(
         THREE,
         manager,
-        scene
+        scene,
+        createGlow
     ) {
         const group = new THREE.Group();
 
