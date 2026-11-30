@@ -5,7 +5,8 @@ import { createPointerControls } from './three-controls.js';
 
     function createRenderer(
         THREE,
-        canvasHost
+        canvasHost,
+        CONFIG
     ) {
         const renderer = new THREE.WebGLRenderer({
             antialias: true,
@@ -634,7 +635,8 @@ import { createPointerControls } from './three-controls.js';
         try {
             renderer = createRenderer(
                 THREE,
-                shell.canvasHost
+                shell.canvasHost,
+                CONFIG
             );
 
             addListener(
