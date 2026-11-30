@@ -337,8 +337,11 @@ import { createPointerControls } from './three-controls.js';
                 experience.world.rotation.y +=
                     delta * 0.012 * speed;
 
-                experience.starfield.rotation.y +=
-                    delta * 0.002;
+                experience.starfield.children.forEach((layer) => {
+                    if (layer.userData.rotationSpeed) {
+                        layer.rotation.y += delta * layer.userData.rotationSpeed;
+                    }
+                });
 
                 if (experience.type === 'solar-system') {
                     updateSolar(delta);
@@ -352,7 +355,8 @@ import { createPointerControls } from './three-controls.js';
                     updateBlackHole(
                         experience.blackHole,
                         delta,
-                        elapsed
+                        elapsed,
+                        experience.camera
                     );
                 }
 
