@@ -7,7 +7,7 @@
  * Experiences:
  * - Solar System
  * - Spiral Galaxy
- * - Meteor Shower
+ * - Black Hole
  *
  * Three.js: 0.180.0
  */
@@ -21,8 +21,6 @@
         activationWindow: 2500,
         maxPixelRatio: 1.8,
         maxDelta: 0.05,
-        maxBursts: 12,
-        maxMeteors: 24,
         galaxyParticles: 200000,
         burstReferenceFps: 60
     };
@@ -187,15 +185,6 @@
         orbitButton.type = 'button';
         orbitButton.setAttribute('aria-pressed', 'true');
 
-        const stormButton = createElement(
-            'button',
-            'cosmic-control-button cosmic-storm-button',
-            'Meteor storm'
-        );
-
-        stormButton.type = 'button';
-        stormButton.hidden = true;
-
         const fullscreenButton = createElement(
             'button',
             'cosmic-control-button',
@@ -217,7 +206,11 @@
             'Close experience'
         );
 
-        controls.append(speedWrapper, orbitButton);
+        controls.append(
+            speedWrapper,
+            orbitButton,
+            fullscreenButton
+        );
         
         overlay.append(
             canvasHost,
@@ -236,7 +229,6 @@
             sceneHint,
             speedSlider,
             orbitButton,
-            stormButton,
             fullscreenButton,
             exitButton
         };
@@ -1439,626 +1431,6 @@
     }
 
     /* =========================================================
-       METEOR SHOWER
-    ========================================================= */
-
-    function createMeteorTrail(THREE, manager) {
-        const segmentCount = 40;
-        const positions = new Float32Array(
-            (segmentCount + 1) * 3
-        );
-    
-        const geometry = createGeometry(
-            manager,
-            new THREE.BufferGeometry()
-        );
-    
-        const positionAttribute = new THREE.BufferAttribute(
-            positions,
-            3
-        );
-    
-        positionAttribute.setUsage(THREE.DynamicDrawUsage);
-        geometry.setAttribute('position', positionAttribute);
-    
-        const outerMaterial = createMaterial(
-            manager,
-            new THREE.LineBasicMaterial({
-                color: 0x398cff,
-                transparent: true,
-                opacity: 0.22,
-                blending: THREE.AdditiveBlending,
-                depthWrite: false
-            })
-        );
-    
-        const coreMaterial = createMaterial(
-            manager,
-            new THREE.LineBasicMaterial({
-                color: 0xeafaff,
-                transparent: true,
-                opacity: 0.95,
-                blending: THREE.AdditiveBlending,
-                depthWrite: false
-            })
-        );
-    
-        const particleMaterial = createMaterial(
-            manager,
-            new THREE.PointsMaterial({
-                color: 0x8bdcff,
-                size: 0.22,
-                transparent: true,
-                opacity: 0.55,
-                blending: THREE.AdditiveBlending,
-                depthWrite: false,
-                sizeAttenuation: true
-            })
-        );
-    
-        const outerLine = new THREE.Line(
-            geometry,
-            outerMaterial
-        );
-    
-        const line = new THREE.Line(
-            geometry,
-            coreMaterial
-        );
-    
-        const particles = new THREE.Points(
-            geometry,
-            particleMaterial
-        );
-    
-        return {
-            line,
-            outerLine,
-            particles,
-            geometry,
-            positions,
-            positionAttribute,
-            outerMaterial,
-            coreMaterial,
-            particleMaterial,
-            segmentCount
-        };
-    }
-
-    function createMeteor(
-        THREE,
-        manager,
-        scene,
-        options = {}
-    ) {
-        const group = new THREE.Group();
-
-        const length =
-            options.length || random(5, 10);
-
-        const speed =
-            options.speed || random(0.16, 0.34);
-
-        const headGeometry = createGeometry(
-            manager,
-            new THREE.SphereGeometry(
-                options.size || random(0.09, 0.17),
-                16,
-                16
-            )
-        );
-
-        const headMaterial = createMaterial(
-            manager,
-            new THREE.MeshBasicMaterial({
-                color: options.color || 0xd8f2ff
-            })
-        );
-
-        const head = new THREE.Mesh(
-            headGeometry,
-            headMaterial
-        );
-
-        group.add(head);
-
-        const glow = createGlow(
-            THREE,
-            manager,
-            '#8bd8ff',
-            length * 1.8,
-            0.65
-        );
-
-        group.add(glow);
-
-        const trail = createMeteorTrail(
-            THREE,
-            manager
-        );
-
-        group.add(trail.outerLine);
-        group.add(trail.particles);
-        group.add(trail.line);
-
-        const start = new THREE.Vector3(
-            random(24, 52),
-            random(8, 28),
-            random(-24, 24)
-        );
-
-        const direction = new THREE.Vector3(
-            -random(0.7, 1.2),
-            -random(0.4, 0.9),
-            random(-0.25, 0.25)
-        ).normalize();
-
-        const referenceAxis = new THREE.Vector3(
-            0,
-            0,
-            1
-        );
-        
-        if (Math.abs(direction.dot(referenceAxis)) > 0.92) {
-            referenceAxis.set(0, 1, 0);
-        }
-        
-        const trailSide = new THREE.Vector3()
-            .crossVectors(direction, referenceAxis)
-            .normalize();
-        
-        const trailDepth = new THREE.Vector3()
-            .crossVectors(direction, trailSide)
-            .normalize();
-        
-        const trailWobble = random(0.08, 0.28);
-        const trailPhase = random(0, Math.PI * 2);
-
-        const end = start.clone().addScaledVector(
-            direction,
-            length * 2
-        );
-
-        group.position.copy(start);
-
-        scene.add(group);
-
-        return {
-            group,
-            head,
-            glow,
-            trail,
-            trailSide,
-            trailDepth,
-            trailWobble,
-            trailPhase,
-            start,
-            end,
-            direction,
-            speed,
-            progress: 0,
-            length,
-            active: true
-        };
-    }
-
-    function updateMeteorTrail(meteor) {
-        const {
-            positions,
-            positionAttribute,
-            segmentCount
-        } = meteor.trail;
-    
-        const headPosition = meteor.head.position;
-    
-        for (let i = 0; i <= segmentCount; i += 1) {
-            const t = i / segmentCount;
-            const index = i * 3;
-    
-            const distance = meteor.length * t;
-    
-            const curve = Math.sin(t * Math.PI);
-    
-            const wave = Math.sin(
-                t * Math.PI * 2.4 +
-                meteor.trailPhase
-            );
-    
-            const sideOffset =
-                curve * wave * meteor.trailWobble;
-    
-            const depthOffset =
-                curve *
-                Math.sin(
-                    t * Math.PI * 3 +
-                    meteor.trailPhase
-                ) *
-                meteor.trailWobble *
-                0.35;
-    
-            positions[index] =
-                headPosition.x -
-                meteor.direction.x * distance +
-                meteor.trailSide.x * sideOffset +
-                meteor.trailDepth.x * depthOffset;
-    
-            positions[index + 1] =
-                headPosition.y -
-                meteor.direction.y * distance +
-                meteor.trailSide.y * sideOffset +
-                meteor.trailDepth.y * depthOffset;
-    
-            positions[index + 2] =
-                headPosition.z -
-                meteor.direction.z * distance +
-                meteor.trailSide.z * sideOffset +
-                meteor.trailDepth.z * depthOffset;
-        }
-    
-        positionAttribute.needsUpdate = true;
-    }
-
-    function createMeteorShower(
-        THREE,
-        manager,
-        scene
-    ) {
-        const meteors = [];
-        const bursts = [];
-
-        scene.add(
-            new THREE.AmbientLight(
-                0x8099c7,
-                1.1
-            )
-        );
-
-        for (let i = 0; i < 14; i += 1) {
-            meteors.push(
-                createMeteor(
-                    THREE,
-                    manager,
-                    scene
-                )
-            );
-        }
-
-        function spawnMeteor(options = {}) {
-            if (
-                meteors.length >= CONFIG.maxMeteors
-            ) {
-                return;
-            }
-
-            meteors.push(
-                createMeteor(
-                    THREE,
-                    manager,
-                    scene,
-                    options
-                )
-            );
-        }
-
-        function createBurst(position) {
-            if (bursts.length >= CONFIG.maxBursts) {
-                const oldest = bursts.shift();
-
-                if (oldest) {
-                    scene.remove(oldest.points);
-
-                    manager.dispose(
-                        oldest.points.geometry
-                    );
-
-                    manager.dispose(
-                        oldest.points.material
-                    );
-                }
-            }
-
-            const count = 28;
-
-            const positions = new Float32Array(
-                count * 3
-            );
-
-            const velocities = [];
-
-            for (let i = 0; i < count; i += 1) {
-                const index = i * 3;
-
-                positions[index] = position.x;
-                positions[index + 1] = position.y;
-                positions[index + 2] = position.z;
-
-                velocities.push(
-                    new THREE.Vector3(
-                        random(-1, 1),
-                        random(-1, 1),
-                        random(-1, 1)
-                    )
-                        .normalize()
-                        .multiplyScalar(
-                            random(0.04, 0.16)
-                        )
-                );
-            }
-
-            const geometry = createGeometry(
-                manager,
-                new THREE.BufferGeometry()
-            );
-
-            geometry.setAttribute(
-                'position',
-                new THREE.BufferAttribute(
-                    positions,
-                    3
-                )
-            );
-
-            const material = createMaterial(
-                manager,
-                new THREE.PointsMaterial({
-                    color: randomColor([
-                        0xffd5a1,
-                        0xa7dfff,
-                        0xffffff
-                    ]),
-                    size: 0.16,
-                    transparent: true,
-                    opacity: 1,
-                    blending: THREE.AdditiveBlending,
-                    depthWrite: false
-                })
-            );
-
-            const points = new THREE.Points(
-                geometry,
-                material
-            );
-
-            scene.add(points);
-
-            bursts.push({
-                points,
-                velocities,
-                age: 0,
-                lifetime: 1.2
-            });
-        }
-
-        function removeMeteor(index) {
-            const meteor = meteors[index];
-
-            if (!meteor) {
-                return;
-            }
-
-            scene.remove(meteor.group);
-
-            manager.dispose(
-                meteor.head.geometry
-            );
-
-            manager.dispose(
-                meteor.head.material
-            );
-
-            manager.dispose(
-                meteor.glow.material.map
-            );
-
-            manager.dispose(
-                meteor.glow.material
-            );
-
-            manager.dispose(
-                meteor.trail.geometry
-            );
-            
-            manager.dispose(
-                meteor.trail.coreMaterial
-            );
-            
-            manager.dispose(
-                meteor.trail.outerMaterial
-            );
-
-            manager.dispose(
-                meteor.trail.particleMaterial
-            );
-
-            meteors.splice(index, 1);
-        }
-
-        function update(delta) {
-            const referenceDelta =
-                delta * CONFIG.burstReferenceFps;
-
-            for (
-                let i = meteors.length - 1;
-                i >= 0;
-                i -= 1
-            ) {
-                const meteor = meteors[i];
-
-                meteor.progress +=
-                    meteor.speed * delta;
-
-                const progress = clamp(
-                    meteor.progress,
-                    0,
-                    1
-                );
-
-                meteor.group.position.lerpVectors(
-                    meteor.start,
-                    meteor.end,
-                    progress
-                );
-
-                meteor.head.position.set(0, 0, 0);
-
-                updateMeteorTrail(meteor);
-
-                const fadeIn = clamp(
-                    progress * 8,
-                    0,
-                    1
-                );
-
-                const fadeOut = clamp(
-                    (1 - progress) * 7,
-                    0,
-                    1
-                );
-
-                const trailVisibility = Math.min(
-                    fadeIn,
-                    fadeOut
-                );
-                
-                meteor.trail.coreMaterial.opacity =
-                    trailVisibility * 0.95;
-
-                meteor.trail.particleMaterial.opacity =
-                    trailVisibility * 0.62;
-                
-                meteor.trail.particleMaterial.size =
-                    0.12 + trailVisibility * 0.16;
-                
-                meteor.trail.outerMaterial.opacity =
-                    trailVisibility * 0.28;
-                
-                meteor.glow.material.opacity =
-                    trailVisibility * 0.72;
-
-                if (progress >= 1) {
-                    createBurst(
-                        meteor.group.position
-                    );
-
-                    removeMeteor(i);
-                }
-            }
-
-            if (
-                meteors.length < 18 &&
-                Math.random() < delta * 2.2
-            ) {
-                spawnMeteor();
-            }
-
-            for (
-                let i = bursts.length - 1;
-                i >= 0;
-                i -= 1
-            ) {
-                const burst = bursts[i];
-
-                burst.age += delta;
-
-                const positionAttribute =
-                    burst.points.geometry.getAttribute(
-                        'position'
-                    );
-
-                const positions =
-                    positionAttribute.array;
-
-                for (
-                    let particle = 0;
-                    particle < burst.velocities.length;
-                    particle += 1
-                ) {
-                    const index = particle * 3;
-
-                    const velocity =
-                        burst.velocities[particle];
-
-                    /*
-                     * Convert legacy 60 FPS velocity
-                     * into frame-rate-independent movement.
-                     */
-                    positions[index] +=
-                        velocity.x * referenceDelta;
-
-                    positions[index + 1] +=
-                        velocity.y * referenceDelta;
-
-                    positions[index + 2] +=
-                        velocity.z * referenceDelta;
-
-                    /*
-                     * Exponential damping preserves the
-                     * same decay across different FPS.
-                     */
-                    velocity.multiplyScalar(
-                        Math.pow(
-                            0.985,
-                            referenceDelta
-                        )
-                    );
-                }
-
-                positionAttribute.needsUpdate = true;
-
-                burst.points.material.opacity = clamp(
-                    1 - burst.age / burst.lifetime,
-                    0,
-                    1
-                );
-
-                if (burst.age >= burst.lifetime) {
-                    scene.remove(burst.points);
-
-                    manager.dispose(
-                        burst.points.geometry
-                    );
-
-                    manager.dispose(
-                        burst.points.material
-                    );
-
-                    bursts.splice(i, 1);
-                }
-            }
-        }
-
-        function dispose() {
-            for (
-                let i = meteors.length - 1;
-                i >= 0;
-                i -= 1
-            ) {
-                scene.remove(meteors[i].group);
-            }
-
-            meteors.length = 0;
-
-            for (
-                let i = bursts.length - 1;
-                i >= 0;
-                i -= 1
-            ) {
-                scene.remove(bursts[i].points);
-            }
-
-            bursts.length = 0;
-        }
-
-        return {
-            meteors,
-            bursts,
-            spawnMeteor,
-            update,
-            dispose
-        };
-    }
-
-    /* =========================================================
        SCENE FACTORY
     ========================================================= */
 
@@ -2591,14 +1963,6 @@
         }
 
         /* -----------------------------------------------------
-           METEOR UPDATE
-        ----------------------------------------------------- */
-
-        function updateMeteorShower(delta) {
-            experience.meteorShower?.update(delta);
-        }
-
-        /* -----------------------------------------------------
            CAMERA UPDATE
         ----------------------------------------------------- */
 
@@ -2677,8 +2041,12 @@
                     updateGalaxy(delta, elapsed);
                 }
 
-                if (experience.type === 'meteor-shower') {
-                    updateMeteorShower(delta);
+                if (experience.type === 'black-hole') {
+                    updateBlackHole(
+                        experience.blackHole,
+                        delta,
+                        elapsed
+                    );
                 }
 
                 updateCamera(delta);
@@ -2991,11 +2359,6 @@
 
             pointer.active = false;
 
-            if (stormTimeout) {
-                clearTimeout(stormTimeout);
-                stormTimeout = null;
-            }
-
             listeners.forEach((removeListener) => {
                 try {
                     removeListener();
@@ -3088,50 +2451,6 @@
                     shell.orbitButton.setAttribute(
                         'aria-pressed',
                         String(showOrbits)
-                    );
-
-                    requestRender();
-                }
-            );
-
-            addListener(
-                shell.stormButton,
-                'click',
-                () => {
-                    if (
-                        !experience.meteorShower ||
-                        disposed
-                    ) {
-                        return;
-                    }
-
-                    for (let i = 0; i < 10; i += 1) {
-                        experience.meteorShower.spawnMeteor({
-                            speed: random(0.22, 0.48),
-                            length: random(7, 13),
-                            size: random(0.1, 0.2)
-                        });
-                    }
-
-                    shell.stormButton.classList.add(
-                        'is-active'
-                    );
-
-                    if (stormTimeout) {
-                        clearTimeout(stormTimeout);
-                    }
-
-                    stormTimeout = window.setTimeout(
-                        () => {
-                            stormTimeout = null;
-
-                            if (!disposed) {
-                                shell.stormButton.classList.remove(
-                                    'is-active'
-                                );
-                            }
-                        },
-                        700
                     );
 
                     requestRender();
@@ -3293,19 +2612,6 @@
         document.body.appendChild(
             shell.overlay
         );
-
-        /*
-         * Request fullscreen immediately while the activation
-         * click still provides a valid user-activation context.
-         */
-        if (typeof shell.overlay.requestFullscreen === 'function') {
-            shell.overlay.requestFullscreen().catch((error) => {
-                console.warn(
-                    '[Cosmic] Automatic fullscreen unavailable:',
-                    error
-                );
-            });
-        }
 
         document.body.classList.add(
             'cosmic-experience-open'
@@ -3541,10 +2847,6 @@
                 experience.dispose();
                 experience = null;
                 return;
-            }
-
-            if (type === 'meteor-shower') {
-                shell.stormButton.hidden = false;
             }
 
         } catch (error) {
