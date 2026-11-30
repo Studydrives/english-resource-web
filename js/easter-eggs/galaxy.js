@@ -1,8 +1,8 @@
 import { random, randomColor, createGeometry, createMaterial } from './three-utils.js';
 import { createGlow, createNebulaTexture, createDustTexture } from './three-textures.js';
 
-const ARMS = 4;
-const RADIUS = 34;
+const ARMS = 5;
+const RADIUS = 40;
 const TAU = Math.PI * 2;
 const gaussian = () => {
     const u = Math.max(Math.random(), 1e-7);
@@ -50,9 +50,9 @@ function createStarField(THREE, manager, world, positions, colors, sizes, opacit
 }
 
 export function createGalaxy(THREE, manager, world, CONFIG) {
-    const count = Math.min(42000, Math.max(12000, Number(CONFIG.galaxyParticles) || 22000));
-    const bulgeCount = Math.floor(count * 0.23);
-    const haloCount = Math.floor(count * 0.09);
+    const count = Math.min(65000, Math.max(32000, Number(CONFIG.galaxyParticles) || 52000));
+    const bulgeCount = Math.floor(count * 0.28);
+    const haloCount = Math.floor(count * 0.12);
     const positions = new Float32Array(count * 3);
     const colors = new Float32Array(count * 3);
     const sizes = new Float32Array(count);
@@ -62,10 +62,10 @@ export function createGalaxy(THREE, manager, world, CONFIG) {
         const o = i * 3;
         let x, y, z, color, size;
         if (i < bulgeCount) {
-            const r = Math.pow(Math.random(), 1.8) * 9.2;
+            const r = Math.pow(Math.random(), 1.65) * 10.5;
             const a = random(0, TAU);
             x = Math.cos(a) * r; z = Math.sin(a) * r;
-            y = gaussian() * (1.55 * (1 - r / 12));
+            y = gaussian() * (2.35 * (1 - r / 13));
             color = new THREE.Color('#fff0d2').lerp(randomColor(palette), random(0.02, 0.2));
             size = random(0.65, 2.0) * (1 - r / 14);
         } else if (i < bulgeCount + haloCount) {
@@ -75,13 +75,13 @@ export function createGalaxy(THREE, manager, world, CONFIG) {
             size = random(0.22, 0.7);
         } else {
             const arm = Math.floor(Math.random() * ARMS);
-            const r = 4.5 + Math.pow(Math.random(), 0.78) * (RADIUS - 4.5);
-            const armAngle = arm * TAU / ARMS + Math.log(r / 4.5) * 2.35;
-            const scatter = gaussian() * (0.48 + r * 0.026);
+            const r = 3.8 + Math.pow(Math.random(), 0.72) * (RADIUS - 3.8);
+            const armAngle = arm * TAU / ARMS + Math.log(r / 3.8) * 2.15;
+            const scatter = gaussian() * (0.78 + r * 0.045);
             const angle = armAngle + scatter / Math.max(r, 4);
-            const finalRadius = Math.max(3.2, r + gaussian() * (0.48 + r * 0.018));
+            const finalRadius = Math.max(3.2, r + gaussian() * (0.8 + r * 0.026));
             x = Math.cos(angle) * finalRadius; z = Math.sin(angle) * finalRadius;
-            y = gaussian() * (0.2 + r * 0.012);
+            y = gaussian() * (0.52 + r * 0.025);
             color = Math.random() < 0.19
                 ? new THREE.Color('#8fcaff').lerp(randomColor(palette), random(0.05, 0.3))
                 : randomColor(palette);
@@ -95,21 +95,22 @@ export function createGalaxy(THREE, manager, world, CONFIG) {
 
     const particles = createStarField(THREE, manager, world, positions, colors, sizes, 0.94);
     const core = new THREE.Mesh(
-        createGeometry(manager, new THREE.SphereGeometry(2.55, 64, 64)),
+        createGeometry(manager, new THREE.SphereGeometry(1, 64, 64)),
         createMaterial(manager, new THREE.MeshBasicMaterial({ color: 0xffe8c9 }))
     );
+    core.scale.set(3.8, 2.35, 3.8);
     world.add(core);
     const coreGlow = createGlow(THREE, manager, '#ffc98c', 17, 0.42);
     const innerGlow = createGlow(THREE, manager, '#fff0d8', 7.5, 0.56);
     world.add(coreGlow, innerGlow);
 
     // Dense, dark interstellar dust follows the leading edges of the spiral arms.
-    const dustCount = 6200, dustPositions = new Float32Array(dustCount * 3);
+    const dustCount = 14500, dustPositions = new Float32Array(dustCount * 3);
     const dustColors = new Float32Array(dustCount * 3);
     const darkPalette = ['#111827', '#1c2639', '#34283b'].map(c => new THREE.Color(c));
     for (let i = 0; i < dustCount; i += 1) {
-        const o = i * 3, arm = Math.floor(Math.random() * ARMS), r = random(7.5, 32);
-        const angle = arm * TAU / ARMS + Math.log(r / 4.5) * 2.35 + random(-0.035, 0.012);
+        const o = i * 3, arm = Math.floor(Math.random() * ARMS), r = random(6.5, 38);
+        const angle = arm * TAU / ARMS + Math.log(r / 4.5) * 2.35 + random(-0.075, 0.025);
         const shade = randomColor(darkPalette);
         dustPositions[o] = Math.cos(angle) * r; dustPositions[o + 1] = random(-0.11, 0.11); dustPositions[o + 2] = Math.sin(angle) * r;
         dustColors[o] = shade.r; dustColors[o + 1] = shade.g; dustColors[o + 2] = shade.b;
@@ -118,14 +119,14 @@ export function createGalaxy(THREE, manager, world, CONFIG) {
     dustGeometry.setAttribute('position', new THREE.BufferAttribute(dustPositions, 3));
     dustGeometry.setAttribute('color', new THREE.BufferAttribute(dustColors, 3));
     const armDust = new THREE.Points(dustGeometry, createMaterial(manager, new THREE.PointsMaterial({
-        size: 0.17, vertexColors: true, transparent: true, opacity: 0.5, depthWrite: false, sizeAttenuation: true
+        size: 0.22, vertexColors: true, transparent: true, opacity: 0.62, depthWrite: false, sizeAttenuation: true
     })));
     world.add(armDust);
 
     const dustTexture = createDustTexture(THREE, manager), dustClouds = [];
     for (let arm = 0; arm < ARMS; arm += 1) {
-        for (let segment = 0; segment < 3; segment += 1) {
-            const r = 13 + segment * 6.2, a = arm * TAU / ARMS + Math.log(r / 4.5) * 2.35;
+        for (let segment = 0; segment < 4; segment += 1) {
+            const r = 11 + segment * 7.1, a = arm * TAU / ARMS + Math.log(r / 4.5) * 2.35;
             const sprite = new THREE.Sprite(createMaterial(manager, new THREE.SpriteMaterial({
                 map: dustTexture, color: 0x53617a, transparent: true, opacity: 0.2, depthWrite: false
             })));
@@ -139,29 +140,29 @@ export function createGalaxy(THREE, manager, world, CONFIG) {
     // Young, hot stars and compact H-II-like knots are embedded in the spiral arms.
     const nebulaTexture = createNebulaTexture(THREE, manager, '#f18ab7', '#8c9cff');
     const starFormingRegions = [];
-    for (let i = 0; i < 18; i += 1) {
-        const arm = i % ARMS, r = random(10, 31);
-        const a = arm * TAU / ARMS + Math.log(r / 4.5) * 2.35 + random(-0.12, 0.12);
+    for (let i = 0; i < 48; i += 1) {
+        const arm = i % ARMS, r = random(8, 37);
+        const a = arm * TAU / ARMS + Math.log(r / 4.5) * 2.35 + random(-0.2, 0.2);
         const sprite = new THREE.Sprite(createMaterial(manager, new THREE.SpriteMaterial({
             map: nebulaTexture, color: i % 3 === 0 ? 0xffa5ca : 0x91baff,
             transparent: true, opacity: random(0.2, 0.38), blending: THREE.AdditiveBlending, depthWrite: false
         })));
-        sprite.position.set(Math.cos(a) * r, random(-0.35, 0.35), Math.sin(a) * r);
-        const size = random(2.4, 5.2); sprite.scale.set(size * random(1.2, 1.8), size, 1);
+        sprite.position.set(Math.cos(a) * r, random(-0.8, 0.8), Math.sin(a) * r);
+        const size = random(3.2, 7.8); sprite.scale.set(size * random(1.2, 1.8), size, 1);
         world.add(sprite); starFormingRegions.push(sprite);
     }
 
-    const haloPositions = new Float32Array(1800 * 3), haloColors = new Float32Array(1800 * 3);
-    for (let i = 0; i < 1800; i += 1) {
-        const o = i * 3, r = random(34, 62), a = random(0, TAU), c = new THREE.Color('#8299c2'), v = random(0.12, 0.42);
-        haloPositions[o] = Math.cos(a) * r; haloPositions[o + 1] = random(-12, 12); haloPositions[o + 2] = Math.sin(a) * r;
+    const haloPositions = new Float32Array(4200 * 3), haloColors = new Float32Array(1800 * 3);
+    for (let i = 0; i < 4200; i += 1) {
+        const o = i * 3, r = random(38, 76), a = random(0, TAU), c = new THREE.Color('#8299c2'), v = random(0.12, 0.42);
+        haloPositions[o] = Math.cos(a) * r; haloPositions[o + 1] = random(-20, 20); haloPositions[o + 2] = Math.sin(a) * r;
         haloColors[o] = c.r * v; haloColors[o + 1] = c.g * v; haloColors[o + 2] = c.b * v;
     }
     const haloGeometry = createGeometry(manager, new THREE.BufferGeometry());
     haloGeometry.setAttribute('position', new THREE.BufferAttribute(haloPositions, 3));
     haloGeometry.setAttribute('color', new THREE.BufferAttribute(haloColors, 3));
     const halo = new THREE.Points(haloGeometry, createMaterial(manager, new THREE.PointsMaterial({
-        size: 0.11, vertexColors: true, transparent: true, opacity: 0.45, depthWrite: false, sizeAttenuation: true
+        size: 0.15, vertexColors: true, transparent: true, opacity: 0.5, depthWrite: false, sizeAttenuation: true
     })));
     world.add(halo);
     return { particles, core, coreGlow, innerGlow, armDust, dustClouds, starFormingRegions, halo };
