@@ -1,4 +1,4 @@
-import { random, randomColor, clamp, createGeometry, createMaterial, createPlanetTexture, createGlow, createStarfield, createOrbit, createSun, createRing, createAsteroidBelt } from './three-utils.js';
+import { random, randomColor, createGeometry, createMaterial, createGlow } from './three-utils.js';
 
 export function createBlackHole(THREE, manager, scene) {
         const group = new THREE.Group();
