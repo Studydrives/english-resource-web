@@ -1,5 +1,7 @@
-import { createResourceManager, clamp } from './three-utils.js';
-import { createSceneExperience, updateBlackHole } from './scenes.js';
+import { createResourceManager } from './three-utils.js';
+import { createSceneExperience } from './scenes.js';
+import { updateBlackHole } from './black-hole.js';
+import { createPointerControls } from './three-controls.js';
 
     function createRenderer(
         THREE,
@@ -84,15 +86,6 @@ import { createSceneExperience, updateBlackHole } from './scenes.js';
         let reducedMotion = false;
 
         const listeners = [];
-
-        const pointer = {
-            active: false,
-            previousX: 0,
-            previousY: 0,
-            rotationX: Math.asin(18 / Math.sqrt(18 * 18 + 72 * 72)),
-            rotationY: 0,
-            sensitivity: 0.005
-        };
 
         const clock = new THREE.Clock(false);
 
@@ -314,41 +307,7 @@ import { createSceneExperience, updateBlackHole } from './scenes.js';
            CAMERA UPDATE
         ----------------------------------------------------- */
 
-        function updateCamera(delta) {
-            const camera = experience.camera;
-        
-            const radius = camera.position.length();
-        
-            const targetX =
-                radius *
-                Math.sin(pointer.rotationY) *
-                Math.cos(pointer.rotationX);
-        
-            const targetY =
-                radius *
-                Math.sin(pointer.rotationX);
-        
-            const targetZ =
-                radius *
-                Math.cos(pointer.rotationY) *
-                Math.cos(pointer.rotationX);
-        
-            const interpolation = Math.min(
-                1,
-                delta * 8
-            );
-        
-            camera.position.x +=
-                (targetX - camera.position.x) * interpolation;
-        
-            camera.position.y +=
-                (targetY - camera.position.y) * interpolation;
-        
-            camera.position.z +=
-                (targetZ - camera.position.z) * interpolation;
-        
-            camera.lookAt(0, 0, 0);
-        }
+        const pointerControls = createPointerControls({ canvasHost: shell.canvasHost, camera: experience.camera, requestRender, isDisposed: () => disposed, isContextLost: () => contextLost, isReducedMotion: () => reducedMotion });
 
         /* -----------------------------------------------------
            ANIMATION LOOP
@@ -397,7 +356,7 @@ import { createSceneExperience, updateBlackHole } from './scenes.js';
                     );
                 }
 
-                updateCamera(delta);
+                pointerControls.updateCamera(delta);
             }
 
             renderScene();
@@ -445,93 +404,6 @@ import { createSceneExperience, updateBlackHole } from './scenes.js';
             }
 
             clock.start();
-
-            requestRender();
-        }
-
-        /* -----------------------------------------------------
-           POINTER INTERACTION
-        ----------------------------------------------------- */
-
-        function handlePointerDown(event) {
-            if (
-                event.button !== 0 ||
-                disposed
-            ) {
-                return;
-            }
-
-            pointer.active = true;
-
-            pointer.previousX = event.clientX;
-            pointer.previousY = event.clientY;
-
-            shell.canvasHost.setPointerCapture?.(
-                event.pointerId
-            );
-        }
-
-        function handlePointerMove(event) {
-            if (!pointer.active || disposed) {
-                return;
-            }
-
-            const deltaX =
-                event.clientX - pointer.previousX;
-
-            const deltaY =
-                event.clientY - pointer.previousY;
-
-            pointer.previousX = event.clientX;
-            pointer.previousY = event.clientY;
-
-            pointer.rotationY +=
-            deltaX * pointer.sensitivity;
-            
-            pointer.rotationX = clamp(
-                pointer.rotationX + deltaY * pointer.sensitivity,
-                -1.52,
-                1.52
-            );
-            
-            pointer.rotationY = (
-                pointer.rotationY + Math.PI * 2
-            ) % (Math.PI * 2);
-
-            if (reducedMotion) {
-                updateCamera(1);
-            }
-
-            requestRender();
-        }
-
-        function handlePointerUp() {
-            pointer.active = false;
-        }
-
-        function handleWheel(event) {
-            if (
-                disposed ||
-                contextLost
-            ) {
-                return;
-            }
-            event.preventDefault()
-
-            const current =
-                experience.camera.position.length();
-
-            const zoomFactor = Math.exp(
-                event.deltaY * 0.0012
-            );
-            
-            const next = clamp(
-                current * zoomFactor,
-                12,
-                160
-            );
-
-            experience.camera.position.setLength(next);
 
             requestRender();
         }
@@ -628,37 +500,37 @@ import { createSceneExperience, updateBlackHole } from './scenes.js';
         addListener(
             shell.canvasHost,
             'pointerdown',
-            handlePointerDown
+            pointerControls.handlePointerDown
         );
 
         addListener(
             shell.canvasHost,
             'pointermove',
-            handlePointerMove
+            pointerControls.handlePointerMove
         );
 
         addListener(
             shell.canvasHost,
             'pointerup',
-            handlePointerUp
+            pointerControls.handlePointerUp
         );
 
         addListener(
             shell.canvasHost,
             'pointercancel',
-            handlePointerUp
+            pointerControls.handlePointerUp
         );
 
         addListener(
             shell.canvasHost,
             'lostpointercapture',
-            handlePointerUp
+            pointerControls.handlePointerUp
         );
 
         addListener(
             shell.canvasHost,
             'wheel',
-            handleWheel,
+            pointerControls.handleWheel,
             { passive: false }
         );
 
@@ -705,7 +577,7 @@ import { createSceneExperience, updateBlackHole } from './scenes.js';
 
             cancelFrame();
 
-            pointer.active = false;
+            pointerControls.reset();
 
             listeners.forEach((removeListener) => {
                 try {
