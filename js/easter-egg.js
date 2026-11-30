@@ -217,13 +217,8 @@
             'Close experience'
         );
 
-        controls.append(
-            speedWrapper,
-            orbitButton,
-            stormButton,
-            fullscreenButton
-        );
-
+        controls.append(speedWrapper, orbitButton);
+        
         overlay.append(
             canvasHost,
             heading,
@@ -2102,7 +2097,7 @@
 
         let solar = null;
         let galaxy = null;
-        let meteorShower = null;
+        let blackHole = null;
 
         if (type === 'solar-system') {
             world.rotation.x = -0.18;
@@ -2124,14 +2119,9 @@
             );
         }
 
-        if (type === 'meteor-shower') {
-            world.rotation.x = -0.08;
-
-            meteorShower = createMeteorShower(
-                THREE,
-                manager,
-                scene
-            );
+        if (type === 'black-hole') {
+            world.rotation.x = -0.12;
+            blackHole = createBlackHole(THREE, manager, scene);
         }
 
         return {
@@ -2141,9 +2131,152 @@
             starfield,
             solar,
             galaxy,
-            meteorShower,
+            blackHole,
             type
         };
+    }
+
+    function createBlackHole(THREE, manager, scene) {
+        const group = new THREE.Group();
+        const blackMaterial = createMaterial(
+            manager,
+            new THREE.MeshBasicMaterial({ color: 0x000000 })
+        );
+    
+        const core = new THREE.Mesh(
+            createGeometry(manager, new THREE.SphereGeometry(5, 96, 96)),
+            blackMaterial
+        );
+        group.add(core);
+    
+        const photonRing = new THREE.Mesh(
+            createGeometry(manager, new THREE.TorusGeometry(5.35, 0.13, 24, 180)),
+            createMaterial(manager, new THREE.MeshBasicMaterial({
+                color: 0xffe7c2,
+                blending: THREE.AdditiveBlending
+            }))
+        );
+        group.add(photonRing);
+    
+        const diskMaterials = [
+            [0xffd18a, 0.95],
+            [0xff792e, 0.72],
+            [0x7dbdff, 0.32]
+        ];
+    
+        const disks = diskMaterials.map(([color, opacity], index) => {
+            const disk = new THREE.Mesh(
+                createGeometry(manager, new THREE.TorusGeometry(
+                    7.2 + index * 1.35,
+                    0.42 + index * 0.12,
+                    12,
+                    180
+                )),
+                createMaterial(manager, new THREE.MeshBasicMaterial({
+                    color,
+                    transparent: true,
+                    opacity,
+                    blending: THREE.AdditiveBlending,
+                    depthWrite: false
+                }))
+            );
+    
+            disk.rotation.x = Math.PI / 2 + (index - 1) * 0.045;
+            disk.rotation.y = (index - 1) * 0.035;
+            group.add(disk);
+            return disk;
+        });
+    
+        const glow = createGlow(THREE, manager, '#ff8b45', 28, 0.55);
+        group.add(glow);
+    
+        const particleCount = 14000;
+        const positions = new Float32Array(particleCount * 3);
+        const colors = new Float32Array(particleCount * 3);
+        const palette = [
+            new THREE.Color('#fff1d2'),
+            new THREE.Color('#ff9a52'),
+            new THREE.Color('#6faeff')
+        ];
+    
+        for (let i = 0; i < particleCount; i += 1) {
+            const angle = Math.random() * Math.PI * 2;
+            const radius = random(6.2, 15.5);
+            const index = i * 3;
+            const color = randomColor(palette);
+    
+            positions[index] = Math.cos(angle) * radius;
+            positions[index + 1] = random(-0.22, 0.22);
+            positions[index + 2] = Math.sin(angle) * radius;
+    
+            colors[index] = color.r;
+            colors[index + 1] = color.g;
+            colors[index + 2] = color.b;
+        }
+    
+        const particleGeometry = createGeometry(
+            manager,
+            new THREE.BufferGeometry()
+        );
+        particleGeometry.setAttribute(
+            'position',
+            new THREE.BufferAttribute(positions, 3)
+        );
+        particleGeometry.setAttribute(
+            'color',
+            new THREE.BufferAttribute(colors, 3)
+        );
+    
+        const particles = new THREE.Points(
+            particleGeometry,
+            createMaterial(manager, new THREE.PointsMaterial({
+                size: 0.12,
+                vertexColors: true,
+                transparent: true,
+                opacity: 0.85,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            }))
+        );
+    
+        group.add(particles);
+    
+        const jetMaterial = createMaterial(
+            manager,
+            new THREE.MeshBasicMaterial({
+                color: 0x75baff,
+                transparent: true,
+                opacity: 0.22,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            })
+        );
+    
+        const jets = [-1, 1].map((direction) => {
+            const jet = new THREE.Mesh(
+                createGeometry(manager, new THREE.ConeGeometry(0.8, 15, 32, 1, true)),
+                jetMaterial
+            );
+            jet.position.y = direction * 10;
+            jet.rotation.x = direction < 0 ? Math.PI : 0;
+            group.add(jet);
+            return jet;
+        });
+    
+        scene.add(group);
+    
+        return { group, core, photonRing, disks, particles, glow, jets };
+    }
+    
+    function updateBlackHole(blackHole, delta, elapsed) {
+        blackHole.disks.forEach((disk, index) => {
+            disk.rotation.z += delta * (0.22 - index * 0.045);
+        });
+    
+        blackHole.particles.rotation.y += delta * 0.16;
+        blackHole.photonRing.rotation.z += delta * 0.025;
+        blackHole.glow.material.opacity =
+            0.42 + Math.sin(elapsed * 1.4) * 0.08;
     }
 
     /* =========================================================
@@ -2225,7 +2358,6 @@
         let paused = false;
         let speed = 1;
         let showOrbits = true;
-        let stormTimeout = null;
 
         let documentVisible = !document.hidden;
         let contextLost = false;
@@ -3045,42 +3177,27 @@
     const EXPERIENCE_DATA = {
         'solar-system': {
             title: 'The Solar System',
-            description:
-                'A journey through eight planets and the light of our star.',
+            description: 'A journey through eight planets and the light of our star.',
             label: '01 / SOLAR SYSTEM',
-            hint: 'Drag to explore · Scroll to zoom',
-            heading: 'Explore our cosmic neighborhood'
+            hint: 'Drag to explore · Scroll to zoom'
         },
-
         galaxy: {
             title: 'The Spiral Galaxy',
-            description:
-                '55,000 stars forming a luminous spiral across deep space.',
+            description: '55,000 stars forming a luminous spiral across deep space.',
             label: '02 / SPIRAL GALAXY',
-            hint: 'Drag to rotate · Scroll to zoom',
-            heading: 'A universe of billions of stars'
+            hint: 'Drag to rotate · Scroll to zoom'
         },
-
-        'meteor-shower': {
-            title: 'Meteor Shower',
-            description:
-                'Watch brilliant meteors cross the darkness in a celestial storm.',
-            label: '03 / METEOR SHOWER',
-            hint: 'Drag to explore · Trigger a meteor storm',
-            heading: 'A spectacular celestial event'
+        'black-hole': {
+            title: 'Into the Black Hole',
+            description: 'Witness the gravitational abyss, glowing accretion disk and relativistic jets.',
+            label: '03 / BLACK HOLE',
+            hint: 'Drag to explore · Scroll to zoom'
         }
     };
-
+    
     function chooseExperience() {
-        const types = [
-            'solar-system',
-            'galaxy',
-            'meteor-shower'
-        ];
-
-        return types[
-            Math.floor(Math.random() * types.length)
-        ];
+        const types = ['solar-system', 'galaxy', 'black-hole'];
+        return types[Math.floor(Math.random() * types.length)];
     }
 
     /* =========================================================
@@ -3471,12 +3588,21 @@
     ========================================================= */
 
     function handleTriggerClick() {
-        if (state.active) {
+        if (state.active) return;
+    
+        const now = Date.now();
+    
+        state.clicks = state.clicks.filter(
+            (time) => now - time <= CONFIG.activationWindow
+        );
+    
+        state.clicks.push(now);
+    
+        if (state.clicks.length < CONFIG.activationClicks) {
             return;
         }
     
         state.clicks.length = 0;
-    
         openExperience(chooseExperience());
     }
 
