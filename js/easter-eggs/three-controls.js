@@ -1,8 +1,20 @@
 import { clamp } from './three-utils.js';
 
-export function createPointerControls({ canvasHost, camera, requestRender, updateCamera, isDisposed, isContextLost, isReducedMotion }) {
+export function createPointerControls({ canvasHost, camera, requestRender, isDisposed, isContextLost, isReducedMotion }) {
     const pointer = { active: false, previousX: 0, previousY: 0, rotationX: Math.asin(18 / Math.sqrt(18 * 18 + 72 * 72)), rotationY: 0, sensitivity: 0.005 };
 
+
+        function updateCamera(delta) {
+            const radius = camera.position.length();
+            const targetX = radius * Math.sin(pointer.rotationY) * Math.cos(pointer.rotationX);
+            const targetY = radius * Math.sin(pointer.rotationX);
+            const targetZ = radius * Math.cos(pointer.rotationY) * Math.cos(pointer.rotationX);
+            const interpolation = Math.min(1, delta * 8);
+            camera.position.x += (targetX - camera.position.x) * interpolation;
+            camera.position.y += (targetY - camera.position.y) * interpolation;
+            camera.position.z += (targetZ - camera.position.z) * interpolation;
+            camera.lookAt(0, 0, 0);
+        }
 
         function handlePointerDown(event) {
             if (
@@ -94,9 +106,7 @@ export function createPointerControls({ canvasHost, camera, requestRender, updat
         handlePointerMove,
         handlePointerUp,
         handleWheel,
-        getRotation() {
-            return { rotationX: pointer.rotationX, rotationY: pointer.rotationY };
-        },
+        updateCamera,
         reset() {
             pointer.active = false;
         }
