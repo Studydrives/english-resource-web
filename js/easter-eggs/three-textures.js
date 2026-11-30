@@ -236,6 +236,59 @@ import { random, randomColor, createMaterial, createTexture } from './three-util
         );
     }
 
+
+    export function createNebulaTexture(
+        THREE,
+        manager,
+        primary = '#d78cff',
+        secondary = '#5c8fff'
+    ) {
+        return createCanvasTexture(THREE, manager, (context, width, height) => {
+            const cx = width / 2;
+            const cy = height / 2;
+            const gradient = context.createRadialGradient(cx, cy, 2, cx, cy, width * 0.48);
+            gradient.addColorStop(0, primary);
+            gradient.addColorStop(0.22, secondary);
+            gradient.addColorStop(0.58, 'rgba(90,110,210,0.22)');
+            gradient.addColorStop(1, 'rgba(0,0,0,0)');
+            context.fillStyle = gradient;
+            context.fillRect(0, 0, width, height);
+            context.globalCompositeOperation = 'screen';
+            for (let i = 0; i < 95; i += 1) {
+                const x = random(width * 0.12, width * 0.88);
+                const y = random(height * 0.12, height * 0.88);
+                const radius = random(8, 52);
+                const cloud = context.createRadialGradient(x, y, 0, x, y, radius);
+                cloud.addColorStop(0, i % 2 ? 'rgba(255,190,220,0.16)' : 'rgba(150,190,255,0.18)');
+                cloud.addColorStop(1, 'rgba(20,30,70,0)');
+                context.fillStyle = cloud;
+                context.beginPath();
+                context.ellipse(x, y, radius * random(0.8, 1.8), radius * random(0.45, 0.9), random(0, Math.PI), 0, Math.PI * 2);
+                context.fill();
+            }
+            context.globalCompositeOperation = 'source-over';
+        }, 512, 512);
+    }
+
+    export function createDustTexture(THREE, manager) {
+        return createCanvasTexture(THREE, manager, (context, width, height) => {
+            context.clearRect(0, 0, width, height);
+            for (let i = 0; i < 42; i += 1) {
+                const x = random(width * 0.08, width * 0.92);
+                const y = random(height * 0.25, height * 0.75);
+                const radius = random(18, 74);
+                const gradient = context.createRadialGradient(x, y, 0, x, y, radius);
+                gradient.addColorStop(0, 'rgba(5,9,18,0.55)');
+                gradient.addColorStop(0.55, 'rgba(10,15,28,0.26)');
+                gradient.addColorStop(1, 'rgba(8,12,22,0)');
+                context.fillStyle = gradient;
+                context.beginPath();
+                context.ellipse(x, y, radius * random(1.3, 2.8), radius * random(0.22, 0.48), random(-0.2, 0.2), 0, Math.PI * 2);
+                context.fill();
+            }
+        }, 512, 256);
+    }
+
     export function createGlow(
         THREE,
         manager,
