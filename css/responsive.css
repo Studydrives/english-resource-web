@@ -1,0 +1,180 @@
+/*
+ * Shared responsive and reduced-motion overrides.
+ * Loaded after page and layout styles to preserve the original cascade.
+ */
+
+/* =========================================
+   RESPONSIVE
+========================================= */
+
+@media (max-width: 900px) {
+    .hero-section {
+        min-height: auto;
+        gap: 2.5rem;
+    }
+
+    .hero-visual {
+        max-width: 650px;
+        width: 100%;
+        margin: 0 auto;
+    }
+
+    .benefits-grid {
+        grid-template-columns: 1fr 1fr;
+    }
+}
+
+@media (max-width: 640px) {
+    html {
+        scroll-padding-top: 4rem;
+    }
+
+    .hero-section {
+        padding-top: .5rem;
+        gap: 1.5rem;
+    }
+
+    .hero-title {
+        margin-top: 1.2rem;
+        font-size: clamp(2.35rem, 11vw, 3.2rem);
+    }
+
+    .hero-description {
+        font-size: .88rem;
+    }
+
+    .hero-actions {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .hero-primary-cta,
+    .hero-secondary-cta {
+        width: 100%;
+    }
+
+    .hero-meta {
+        gap: .55rem;
+        font-size: .65rem;
+    }
+
+    .hero-image-frame {
+        min-height: 280px;
+        border-radius: 1.4rem;
+    }
+
+    .hero-image {
+        height: 320px;
+    }
+
+    .benefits-section {
+        padding: 1.5rem;
+        border-radius: 1.4rem;
+    }
+
+    .section-heading {
+        margin-bottom: 2rem;
+    }
+
+    .benefits-grid {
+        grid-template-columns: 1fr;
+        gap: .9rem;
+    }
+
+    .benefit-card {
+        min-height: 0;
+        padding: 1.35rem;
+    }
+
+    .benefit-card-top {
+        margin-bottom: 1.3rem;
+    }
+
+    #page-resource > div:first-child {
+        padding: 1.25rem;
+        border-radius: 1.25rem;
+    }
+
+    #resourceContainer > div {
+        min-height: 210px;
+    }
+
+    #docModal > div {
+        max-height: 96dvh;
+        border-radius: 1rem;
+    }
+
+    #docModal > div > div:first-child {
+        padding: 1rem;
+    }
+
+    #modalBody {
+        font-size: .875rem;
+        line-height: 1.85;
+    }
+
+    .quiz-toolbar {
+        align-items: flex-start;
+    }
+
+    .quiz-progress-info {
+        flex-wrap: wrap;
+    }
+
+    .survey-panel {
+        padding: 1rem;
+        border-radius: 1rem;
+    }
+
+    #docModal {
+        padding: .5rem;
+    }
+
+    #docModal > div {
+        max-height: 95vh;
+    }
+
+    #modalBody {
+        padding: 1rem;
+    }
+
+    .reveal-pending {
+        transform: translateY(16px);
+    }
+}
+
+/* =========================================
+   REDUCED MOTION
+========================================= */
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+    }
+
+    .reveal-pending {
+        opacity: 1;
+        transform: none;
+        filter: none;
+    }
+
+    #chatBubbleBtn,
+    .hero-copy,
+    .hero-visual,
+    .hero-eyebrow-dot,
+    .hero-decoration-one,
+    .hero-decoration-two {
+        animation: none !important;
+    }
+
+    .hero-image,
+    .benefit-card,
+    .benefit-icon {
+        transition: none !important;
+    }
+}
