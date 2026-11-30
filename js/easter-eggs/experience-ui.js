@@ -1,11 +1,11 @@
-function createElement(tag, className, text) {
+export function createElement(tag, className, text) {
     const element = document.createElement(tag);
     if (className) element.className = className;
     if (text !== undefined) element.textContent = text;
     return element;
 }
 
-function createExperienceShell() {
+export function createExperienceShell() {
         const overlay = createElement('section', 'cosmic-experience');
 
         overlay.setAttribute('role', 'dialog');
