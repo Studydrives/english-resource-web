@@ -57,7 +57,7 @@ function saveRobotPosition() {
     }
 }
 
-function restoreRobotPosition() {
+function restoreRobotPosition(positionChatBox) {
     const { robot } = getLauncherElements();
 
     if (!robot) return;
@@ -187,6 +187,6 @@ export function initializeDraggableRobot(positionChatBox) {
         }
     }, true);
 
-    restoreRobotPosition();
+    restoreRobotPosition(positionChatBox);
 }
 
