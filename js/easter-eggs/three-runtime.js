@@ -1,5 +1,6 @@
 import { createResourceManager, clamp } from './three-utils.js';
-import { createSceneExperience, updateBlackHole } from './scenes.js';
+import { createSceneExperience } from './scenes.js';
+import { updateBlackHole } from './black-hole.js';
 
     function createRenderer(
         THREE,
