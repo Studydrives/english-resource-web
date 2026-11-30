@@ -309,22 +309,23 @@ import { createPointerControls } from './three-controls.js';
 
         function updateCamera(delta) {
             const camera = experience.camera;
+            const { rotationX, rotationY } = pointerControls.getRotation();
         
             const radius = camera.position.length();
         
             const targetX =
                 radius *
-                Math.sin(pointer.rotationY) *
-                Math.cos(pointer.rotationX);
+                Math.sin(rotationY) *
+                Math.cos(rotationX);
         
             const targetY =
                 radius *
-                Math.sin(pointer.rotationX);
+                Math.sin(rotationX);
         
             const targetZ =
                 radius *
-                Math.cos(pointer.rotationY) *
-                Math.cos(pointer.rotationX);
+                Math.cos(rotationY) *
+                Math.cos(rotationX);
         
             const interpolation = Math.min(
                 1,
@@ -566,7 +567,7 @@ import { createPointerControls } from './three-controls.js';
         addListener(
             shell.canvasHost,
             'wheel',
-            handleWheel,
+            pointerControls.handleWheel,
             { passive: false }
         );
 
