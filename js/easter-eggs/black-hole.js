@@ -103,10 +103,59 @@ const LENS_FRAGMENT_SHADER = `
 
 export function createBlackHole(THREE, manager, scene) {
     const group = new THREE.Group();
+
+const HORIZON_VERTEX_SHADER = `
+    varying vec3 vNormalView;
+    varying vec3 vViewPosition;
+    varying vec3 vLocalPosition;
+    void main() {
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        vNormalView = normalize(normalMatrix * normal);
+        vViewPosition = -mvPosition.xyz;
+        vLocalPosition = position;
+        gl_Position = projectionMatrix * mvPosition;
+    }
+`;
+
+const HORIZON_FRAGMENT_SHADER = `
+    varying vec3 vNormalView;
+    varying vec3 vViewPosition;
+    varying vec3 vLocalPosition;
+    uniform float uTime;
+    void main() {
+        vec3 N = normalize(vNormalView);
+        vec3 V = normalize(vViewPosition);
+        float fresnel = pow(1.0 - abs(dot(N, V)), 2.7);
+        float latitude = atan(vLocalPosition.y, length(vLocalPosition.xz));
+        float longitude = atan(vLocalPosition.z, vLocalPosition.x);
+        float photonBand = exp(-pow((abs(latitude) - 0.13) * 17.0, 2.0));
+        float lensArc = exp(-pow((sin(longitude * 2.0 + uTime * 0.08) * 0.5 + latitude * 2.0) * 5.5, 2.0));
+        float caustic = photonBand * lensArc * fresnel;
+        float rim = smoothstep(0.34, 0.92, fresnel);
+        vec3 warm = vec3(1.0, 0.68, 0.38);
+        vec3 cool = vec3(0.38, 0.62, 1.0);
+        vec3 optical = mix(cool, warm, 0.5 + 0.5 * sin(longitude * 3.0 + uTime * 0.12));
+        vec3 color = optical * (caustic * 0.52 + rim * 0.11);
+        float alpha = clamp(caustic * 0.62 + rim * 0.12, 0.0, 0.7);
+        gl_FragColor = vec4(color, alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+    }
+`;
+
+    const coreMaterial = createMaterial(manager, new THREE.ShaderMaterial({
+        vertexShader: HORIZON_VERTEX_SHADER,
+        fragmentShader: HORIZON_FRAGMENT_SHADER,
+        uniforms: { uTime: { value: 0 } },
+        transparent: true,
+        depthWrite: true,
+        side: THREE.FrontSide
+    }));
     const core = new THREE.Mesh(
-        createGeometry(manager, new THREE.SphereGeometry(5, 96, 96)),
-        createMaterial(manager, new THREE.MeshBasicMaterial({ color: 0x000000 }))
+        createGeometry(manager, new THREE.SphereGeometry(5, 128, 128)),
+        coreMaterial
     );
+    core.renderOrder = 3;
     group.add(core);
 
     const diskMaterial = createMaterial(manager, new THREE.ShaderMaterial({
@@ -153,23 +202,6 @@ export function createBlackHole(THREE, manager, scene) {
     group.add(outerDisk);
 
 
-    const lensMaterial = createMaterial(manager, new THREE.ShaderMaterial({
-        vertexShader: LENS_VERTEX_SHADER,
-        fragmentShader: LENS_FRAGMENT_SHADER,
-        uniforms: { uTime: { value: 0 } },
-        transparent: true,
-        depthTest: false,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending,
-        side: THREE.DoubleSide
-    }));
-    const lens = new THREE.Mesh(
-        createGeometry(manager, new THREE.PlaneGeometry(12.8, 12.8)),
-        lensMaterial
-    );
-    lens.renderOrder = 10;
-    group.add(lens);
-
     const glow = createGlow(THREE, manager, '#ff9c55', 25, 0.34);
     group.add(glow);
 
@@ -203,60 +235,59 @@ export function createBlackHole(THREE, manager, scene) {
     })));
     group.add(infallingMatter);
 
-    const jetCount = 2200;
+    // Relativistic jets are turbulent plasma filaments, not solid geometric tubes.
+    const jetCount = 5200;
     const jetPositions = new Float32Array(jetCount * 3);
-    const jetData = new Float32Array(jetCount * 3);
+    const jetData = new Float32Array(jetCount * 5);
+    const jetColors = new Float32Array(jetCount * 3);
     for (let i = 0; i < jetCount; i += 1) {
+        const o = i * 3, d = i * 5;
         const direction = i % 2 === 0 ? 1 : -1;
-        const height = random(5.5, 24);
-        const spread = 0.08 + (height - 5.5) * 0.035;
-        const offset = i * 3;
-        jetData[offset] = direction;
-        jetData[offset + 1] = random(0, Math.PI * 2);
-        jetData[offset + 2] = random(0, 1);
-        jetPositions[offset] = Math.cos(jetData[offset + 1]) * spread;
-        jetPositions[offset + 1] = direction * height;
-        jetPositions[offset + 2] = Math.sin(jetData[offset + 1]) * spread;
+        const progress = Math.random();
+        const angle = random(0, Math.PI * 2);
+        jetData[d] = direction;
+        jetData[d + 1] = progress;
+        jetData[d + 2] = angle;
+        jetData[d + 3] = random(0.65, 1.5);
+        jetData[d + 4] = random(0, Math.PI * 2);
+        const color = new THREE.Color(Math.random() < 0.16 ? '#d5eaff' : '#79baff');
+        jetColors[o] = color.r; jetColors[o + 1] = color.g; jetColors[o + 2] = color.b;
     }
     const jetGeometry = createGeometry(manager, new THREE.BufferGeometry());
     jetGeometry.setAttribute('position', new THREE.BufferAttribute(jetPositions, 3));
+    jetGeometry.setAttribute('color', new THREE.BufferAttribute(jetColors, 3));
     const jets = new THREE.Points(jetGeometry, createMaterial(manager, new THREE.PointsMaterial({
-        color: 0x9bcfff, size: 0.14, transparent: true, opacity: 0.76,
+        size: 0.12, vertexColors: true, transparent: true, opacity: 0.48,
         blending: THREE.AdditiveBlending, depthWrite: false, sizeAttenuation: true
     })));
     group.add(jets);
 
-    const jetCores = [-1, 1].map(direction => {
-        const coreJet = new THREE.Mesh(
-            createGeometry(manager, new THREE.CylinderGeometry(0.12, 0.72, 19, 24, 1, true)),
-            createMaterial(manager, new THREE.MeshBasicMaterial({
-                color: 0x8fcaff, transparent: true, opacity: 0.16,
-                blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
-            }))
-        );
-        coreJet.position.y = direction * 14.4;
-        if (direction < 0) coreJet.rotation.x = Math.PI;
-        group.add(coreJet);
-        return coreJet;
+    const jetMist = [-1, 1].map(direction => {
+        const mist = new THREE.Sprite(createMaterial(manager, new THREE.SpriteMaterial({
+            map: createGlow(THREE, manager, '#8fcaff', 32, 0.32).material.map,
+            color: 0x8fcaff, transparent: true, opacity: 0.12,
+            blending: THREE.AdditiveBlending, depthWrite: false
+        })));
+        mist.position.y = direction * 14;
+        mist.scale.set(2.8, 22, 1);
+        group.add(mist);
+        return mist;
     });
 
     scene.add(group);
     return {
-        group, core, disk, outerDisk, lens, glow, infallingMatter, infallData,
-        infallPositions, jets, jetData, jetPositions, jetCores
+        group, core, disk, outerDisk, glow, infallingMatter, infallData,
+        infallPositions, jets, jetData, jetPositions, jetMist
     };
 }
 
 export function updateBlackHole(blackHole, delta, elapsed, camera) {
-    const { disk, outerDisk, lens, infallData, infallPositions, infallingMatter, jetData, jetPositions, jets, glow } = blackHole;
+    const { core, disk, outerDisk, infallData, infallPositions, infallingMatter, jetData, jetPositions, jets, jetMist, glow } = blackHole;
     for (const material of [disk.material, outerDisk.material]) {
         material.uniforms.uTime.value = elapsed;
         material.uniforms.uCameraDirection.value.copy(camera.position).normalize();
     }
-    lens.material.uniforms.uTime.value = elapsed;
-    lens.quaternion.copy(camera.quaternion);
-    const direction = camera.position.clone().normalize();
-    lens.position.copy(direction).multiplyScalar(5.12);
+    core.material.uniforms.uTime.value = elapsed;
 
     for (let i = 0; i < infallData.length / 3; i += 1) {
         const offset = i * 3;
@@ -276,19 +307,24 @@ export function updateBlackHole(blackHole, delta, elapsed, camera) {
     }
     infallingMatter.geometry.attributes.position.needsUpdate = true;
 
-    for (let i = 0; i < jetData.length / 3; i += 1) {
-        const offset = i * 3;
-        const directionSign = jetData[offset];
-        let progress = jetData[offset + 2] + delta * 0.42;
+    for (let i = 0; i < jetData.length / 5; i += 1) {
+        const d = i * 5, o = i * 3;
+        const direction = jetData[d];
+        let progress = jetData[d + 1] + delta * (0.12 + jetData[d + 3] * 0.08);
         if (progress > 1) progress -= 1;
-        jetData[offset + 2] = progress;
-        const height = 5.5 + progress * 19;
-        const spread = 0.08 + progress * 0.72;
-        const angle = jetData[offset + 1] + elapsed * 0.55;
-        jetPositions[offset] = Math.cos(angle) * spread;
-        jetPositions[offset + 1] = directionSign * height;
-        jetPositions[offset + 2] = Math.sin(angle) * spread;
+        jetData[d + 1] = progress;
+        const height = 5.1 + progress * 23;
+        const envelope = Math.pow(progress, 0.72);
+        const turbulentAngle = jetData[d + 2] + elapsed * 0.2 + Math.sin(elapsed * 1.7 + jetData[d + 4]) * 0.38;
+        const radius = (0.035 + envelope * 0.95) * jetData[d + 3] * (0.55 + 0.45 * Math.sin(progress * 17 + jetData[d + 4]));
+        jetPositions[o] = Math.cos(turbulentAngle) * radius;
+        jetPositions[o + 1] = direction * height;
+        jetPositions[o + 2] = Math.sin(turbulentAngle) * radius;
     }
     jets.geometry.attributes.position.needsUpdate = true;
+    jetMist.forEach((mist, index) => {
+        mist.material.opacity = 0.075 + Math.sin(elapsed * 0.8 + index) * 0.018;
+        mist.position.x = Math.sin(elapsed * 0.35 + index) * 0.12;
+    });
     glow.material.opacity = 0.25 + Math.sin(elapsed * 1.35) * 0.055;
 }
