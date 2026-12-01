@@ -874,34 +874,59 @@
                 id="page-feedback"
                 class="page-content hidden py-14 px-4 max-w-5xl mx-auto space-y-10"
             >
-                <h2 class="feedback-page-title">Feedback</h2>
+                <header class="feedback-section-heading">
+                    <h2 class="text-2xl md:text-3xl font-bold tracking-tight">
+                        Phiếu Khảo Sát Ý Kiến / Feedback Survey
+                    </h2>
+                    <p>Chia sẻ trải nghiệm của bạn để giúp nền tảng ngày càng hoàn thiện.</p>
+                </header>
 
                 <div class="survey-panel">
                     <form id="surveyForm" class="survey-form-card">
-                        <div class="survey-form-grid">
-                            <label class="survey-field" for="rating">
-                                <span>Đánh giá trải nghiệm</span>
-                                <select id="rating" name="rating" class="survey-control" required>
-                                    <option value="" selected disabled>Chọn mức đánh giá</option>
-                                    <option value="Rất tốt">Rất tốt</option>
-                                    <option value="Bình thường">Bình thường</option>
-                                    <option value="Cần cải thiện">Cần cải thiện</option>
-                                </select>
-                            </label>
+                        <fieldset class="survey-rating-field">
+                            <legend>Đánh giá trải nghiệm</legend>
+                            <div class="survey-star-picker" role="radiogroup" aria-label="Chọn số sao đánh giá">
+                                <label class="survey-star-option">
+                                    <input type="radio" name="rating" value="1" required>
+                                    <span aria-hidden="true">★</span>
+                                    <span class="sr-only">1 sao</span>
+                                </label>
+                                <label class="survey-star-option">
+                                    <input type="radio" name="rating" value="2" required>
+                                    <span aria-hidden="true">★</span>
+                                    <span class="sr-only">2 sao</span>
+                                </label>
+                                <label class="survey-star-option">
+                                    <input type="radio" name="rating" value="3" required>
+                                    <span aria-hidden="true">★</span>
+                                    <span class="sr-only">3 sao</span>
+                                </label>
+                                <label class="survey-star-option">
+                                    <input type="radio" name="rating" value="4" required>
+                                    <span aria-hidden="true">★</span>
+                                    <span class="sr-only">4 sao</span>
+                                </label>
+                                <label class="survey-star-option">
+                                    <input type="radio" name="rating" value="5" required>
+                                    <span aria-hidden="true">★</span>
+                                    <span class="sr-only">5 sao</span>
+                                </label>
+                            </div>
+                            <p class="survey-rating-caption" id="surveyRatingCaption" aria-live="polite">Chọn mức đánh giá từ 1 đến 5 sao</p>
+                        </fieldset>
 
-                            <label class="survey-field survey-comment-field" for="comments">
-                                <span>Chia sẻ cảm nhận</span>
-                                <textarea
-                                    id="comments"
-                                    name="comments"
-                                    rows="4"
-                                    required
-                                    maxlength="3000"
-                                    placeholder="Bạn nghĩ gì về trải nghiệm học tập?"
-                                    class="survey-control survey-textarea"
-                                ></textarea>
-                            </label>
-                        </div>
+                        <label class="survey-field" for="comments">
+                            <span>Chia sẻ cảm nhận</span>
+                            <textarea
+                                id="comments"
+                                name="comments"
+                                rows="4"
+                                required
+                                maxlength="3000"
+                                placeholder="Hãy chia sẻ cảm nhận của bạn..."
+                                class="survey-control survey-textarea"
+                            ></textarea>
+                        </label>
 
                         <div class="survey-form-footer">
                             <p id="surveyStatus" class="survey-status" role="status" aria-live="polite"></p>
@@ -913,17 +938,13 @@
                     </form>
                 </div>
 
-                <section aria-label="Đánh giá đã gửi">
+                <section class="feedback-list-section" aria-labelledby="feedback-list-heading">
+                    <div class="feedback-list-heading">
+                        <h3 id="feedback-list-heading">Cảm nhận từ người học / Learner Feedback</h3>
+                    </div>
                     <div
                         class="feedback-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
-                        id="submittedFeedbackList"
-                    ></div>
-                </section>
-
-                <section aria-label="Feedback">
-                    <div
-                        class="feedback-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
-                        id="featuredFeedbackList"
+                        id="feedbackList"
                     ></div>
                 </section>
             </section>
