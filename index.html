@@ -110,7 +110,7 @@
                         id="nav-feedback"
                         class="transition text-neutral-500 hover:text-black pb-1"
                     >
-                        Feedback & Survey
+                        Feedback
                     </button>
                 </nav>
 
@@ -869,120 +869,63 @@
 
             </section>
 
-            <!-- PAGE 4: FEEDBACK & SURVEY -->
+            <!-- PAGE 4: FEEDBACK -->
             <section
                 id="page-feedback"
-                class="page-content hidden py-16 px-4 max-w-5xl mx-auto space-y-12"
+                class="page-content hidden py-14 px-4 max-w-5xl mx-auto space-y-10"
             >
+                <h2 class="feedback-page-title">Feedback</h2>
 
                 <div class="survey-panel">
-
-                    <div class="max-w-xl mx-auto">
-
-                        <h2 class="text-2xl font-bold tracking-tight mb-1 text-center">
-                            Phiếu Khảo Sát Ý Kiến / Feedback Survey
-                        </h2>
-
-                        <p class="text-neutral-600 text-sm mb-6 text-center">
-                            Ý kiến đóng góp của bạn giúp cải thiện nền tảng.
-                        </p>
-
-                        <form id="surveyForm" class="space-y-4">
-
-                            <div>
-                                <label
-                                    for="rating"
-                                    class="block text-xs font-semibold uppercase text-neutral-600 mb-1"
-                                >
-                                    Đánh giá dịch vụ / trải nghiệm:
-                                </label>
-
-                                <select
-                                    id="rating"
-                                    name="rating"
-                                    class="w-full p-3 bg-neutral-50 border border-neutral-300 rounded-xl text-sm focus:outline-none focus:border-black"
-                                >
-                                    <option value="Rất tốt">Rất tốt / Very Good</option>
-                                    <option value="Bình thường">Bình thường / Average</option>
-                                    <option value="Cần cải thiện">Cần cải thiện / Needs Improvement</option>
+                    <form id="surveyForm" class="survey-form-card">
+                        <div class="survey-form-grid">
+                            <label class="survey-field" for="rating">
+                                <span>Đánh giá trải nghiệm</span>
+                                <select id="rating" name="rating" class="survey-control" required>
+                                    <option value="" selected disabled>Chọn mức đánh giá</option>
+                                    <option value="Rất tốt">Rất tốt</option>
+                                    <option value="Bình thường">Bình thường</option>
+                                    <option value="Cần cải thiện">Cần cải thiện</option>
                                 </select>
-                            </div>
+                            </label>
 
-                            <div>
-                                <label
-                                    for="comments"
-                                    class="block text-xs font-semibold uppercase text-neutral-600 mb-1"
-                                >
-                                    Ý kiến đóng góp chi tiết:
-                                </label>
-
+                            <label class="survey-field survey-comment-field" for="comments">
+                                <span>Chia sẻ cảm nhận</span>
                                 <textarea
                                     id="comments"
                                     name="comments"
                                     rows="4"
                                     required
                                     maxlength="3000"
-                                    placeholder="Nhập ý kiến của bạn bằng tiếng Việt hoặc tiếng Anh..."
-                                    class="w-full p-3 bg-neutral-50 border border-neutral-300 rounded-xl text-sm focus:outline-none focus:border-black"
+                                    placeholder="Bạn nghĩ gì về trải nghiệm học tập?"
+                                    class="survey-control survey-textarea"
                                 ></textarea>
-                            </div>
+                            </label>
+                        </div>
 
-                            <button
-                                type="submit"
-                                class="survey-submit-btn"
-                            >
-                                Gửi Khảo Sát / Submit Survey
+                        <div class="survey-form-footer">
+                            <p id="surveyStatus" class="survey-status" role="status" aria-live="polite"></p>
+                            <button type="submit" class="survey-submit-btn">
+                                Gửi đánh giá
+                                <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
                             </button>
-
-
-                        </form>
-
-                        <p
-                            id="surveyStatus"
-                            class="survey-status"
-                            role="status"
-                            aria-live="polite"
-                        ></p>
-
-                    </div>
+                        </div>
+                    </form>
                 </div>
 
+                <section aria-label="Đánh giá đã gửi">
+                    <div
+                        class="feedback-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
+                        id="submittedFeedbackList"
+                    ></div>
+                </section>
 
-                <section class="mb-12" aria-labelledby="featured-feedback-heading">
-                    <div class="mb-6">
-                        <h3
-                            id="featured-feedback-heading"
-                            class="text-xl font-bold tracking-tight"
-                        >
-                            Cảm nhận từ người học / Learner Feedback
-                        </h3>
-                        <p class="text-sm text-neutral-500 mt-2">
-                            Những chia sẻ về quá trình học tập và trải nghiệm sử dụng nền tảng.
-                        </p>
-                    </div>
-
+                <section aria-label="Feedback">
                     <div
                         class="feedback-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
                         id="featuredFeedbackList"
                     ></div>
                 </section>
-
-                <section aria-labelledby="feedback-heading">
-                    <div class="mb-6">
-                        <h3
-                            id="feedback-heading"
-                            class="text-xl font-bold tracking-tight"
-                        >
-                            Đánh giá từ người học / Learner Feedback
-                        </h3>
-                    </div>
-
-                    <div
-                        class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
-                        id="submittedFeedbackList"
-                    ></div>
-                </section>
-
             </section>
 
         </main>
@@ -1035,11 +978,7 @@
                                 autocomplete="off"
                                 autocapitalize="characters"
                                 placeholder="22DH123456"
-                                title="Mã sinh viên có dạng YYDHXXXXXX, YY từ 18 đến 26."
                             >
-                            <small class="student-auth-hint">
-                                Định dạng: (18–26)DH(123456), gồm 2 số khóa, DH và 6 chữ số.
-                            </small>
                         </div>
 
                         <div class="student-auth-field">
