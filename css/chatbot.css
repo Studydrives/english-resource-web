@@ -83,6 +83,96 @@
 }
 
 /* =========================================
+   ROBOT LAUNCHER — SOFT HALO & DEPTH
+========================================= */
+
+#draggableRobot {
+    isolation: isolate;
+}
+
+#draggableRobot::before,
+#draggableRobot::after {
+    content: "";
+    position: absolute;
+    inset: -16px;
+    border-radius: 50%;
+    pointer-events: none;
+}
+
+#draggableRobot::before {
+    z-index: 0;
+    background: radial-gradient(
+        circle,
+        rgba(99, 102, 241, .34) 0%,
+        rgba(56, 189, 248, .2) 42%,
+        rgba(129, 140, 248, .08) 62%,
+        transparent 76%
+    );
+    filter: blur(9px);
+    opacity: .82;
+    animation: robotHaloGlow 4.8s ease-in-out infinite;
+}
+
+#draggableRobot::after {
+    z-index: 0;
+    inset: -9px;
+    border: 1px solid rgba(129, 140, 248, .42);
+    opacity: 0;
+    animation: robotHaloWave 3.8s ease-out infinite;
+}
+
+#chatBubbleBtn {
+    z-index: 1;
+    filter:
+        drop-shadow(0 5px 10px rgba(30, 41, 59, .2))
+        drop-shadow(0 0 9px rgba(99, 102, 241, .22));
+    transition:
+        transform var(--motion-normal) var(--ease-out),
+        filter var(--motion-normal) ease,
+        box-shadow var(--motion-normal) ease;
+}
+
+#chatBubbleBtn:hover {
+    filter:
+        drop-shadow(0 7px 14px rgba(30, 41, 59, .24))
+        drop-shadow(0 0 14px rgba(99, 102, 241, .34));
+}
+
+#draggableRobot.is-dragging::before,
+#draggableRobot.is-dragging::after {
+    animation: none;
+}
+
+#draggableRobot.is-dragging::before {
+    opacity: .45;
+}
+
+@keyframes robotHaloGlow {
+    0%, 100% {
+        opacity: .62;
+        transform: scale(.94);
+    }
+    50% {
+        opacity: 1;
+        transform: scale(1.08);
+    }
+}
+
+@keyframes robotHaloWave {
+    0% {
+        transform: scale(.82);
+        opacity: 0;
+    }
+    18% {
+        opacity: .58;
+    }
+    100% {
+        transform: scale(1.55);
+        opacity: 0;
+    }
+}
+
+/* =========================================
    CHAT WINDOW
 ========================================= */
 
@@ -564,6 +654,8 @@
 
 @media (prefers-reduced-motion: reduce) {
     #draggableRobot,
+    #draggableRobot::before,
+    #draggableRobot::after,
     #chatBubbleBtn,
     #chatBubbleBtn::after,
     #chatBox.is-open,
