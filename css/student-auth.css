@@ -496,3 +496,238 @@ body.student-auth-open {
         transform: none;
     }
 }
+
+
+/* Feedback survey and unified review list */
+.feedback-section-heading {
+    display: grid;
+    gap: .55rem;
+    text-align: center;
+}
+
+.feedback-section-heading p {
+    margin: 0;
+    color: #737373;
+    font-size: .9rem;
+}
+
+.survey-panel {
+    padding: clamp(1.25rem, 3vw, 2.25rem);
+    border: 1px solid #e8e8e8;
+    border-radius: 1.35rem;
+    background: linear-gradient(145deg, #fff 0%, #fafafa 100%);
+    box-shadow: 0 16px 44px rgba(0,0,0,.045);
+}
+
+.survey-form-card {
+    display: grid;
+    gap: 1.5rem;
+    max-width: 760px;
+    margin: 0 auto;
+}
+
+.survey-rating-field {
+    display: grid;
+    justify-items: center;
+    gap: .7rem;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.survey-rating-field legend,
+.survey-field > span {
+    color: #262626;
+    font-size: .85rem;
+    font-weight: 700;
+}
+
+.survey-star-picker {
+    display: flex;
+    flex-direction: row-reverse;
+    justify-content: center;
+    gap: .4rem;
+}
+
+.survey-star-option {
+    position: relative;
+    display: grid;
+    width: 2.8rem;
+    height: 2.8rem;
+    place-items: center;
+    cursor: pointer;
+}
+
+.survey-star-option input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
+
+.survey-star-option span[aria-hidden="true"] {
+    color: #d4d4d4;
+    font-size: 2rem;
+    line-height: 1;
+    transition: color 180ms ease, transform 220ms cubic-bezier(.2,.8,.2,1.3), filter 180ms ease;
+}
+
+.survey-star-option:hover span[aria-hidden="true"],
+.survey-star-option:hover ~ .survey-star-option span[aria-hidden="true"],
+.survey-star-option input:checked ~ span[aria-hidden="true"],
+.survey-star-option:has(input:checked) span[aria-hidden="true"] {
+    color: #f5b82e;
+}
+
+.survey-star-option:hover span[aria-hidden="true"] {
+    transform: translateY(-3px) scale(1.13);
+}
+
+.survey-star-option input:focus-visible + span[aria-hidden="true"] {
+    outline: 2px solid #171717;
+    outline-offset: 5px;
+    border-radius: 3px;
+}
+
+.survey-rating-caption {
+    min-height: 1.2rem;
+    margin: 0;
+    color: #737373;
+    font-size: .76rem;
+}
+
+.survey-field {
+    display: grid;
+    gap: .55rem;
+}
+
+.survey-control {
+    width: 100%;
+    min-height: 48px;
+    padding: .85rem 1rem;
+    border: 1px solid #e5e5e5;
+    border-radius: .85rem;
+    outline: none;
+    background: #fff;
+    color: #171717;
+    font: inherit;
+    font-size: .88rem;
+    transition: border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
+}
+
+.survey-control:focus {
+    border-color: #737373;
+    box-shadow: 0 0 0 4px rgba(23,23,23,.055);
+}
+
+.survey-textarea {
+    min-height: 138px;
+    resize: vertical;
+    line-height: 1.7;
+}
+
+.survey-form-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+}
+
+.survey-status {
+    min-height: 1.25rem;
+    margin: 0;
+    color: #737373;
+    font-size: .76rem;
+}
+
+.survey-status[data-state="error"] { color: #b91c1c; }
+.survey-status[data-state="success"] { color: #15803d; }
+
+.survey-submit-btn {
+    display: inline-flex;
+    min-height: 46px;
+    align-items: center;
+    justify-content: center;
+    gap: .65rem;
+    padding: .75rem 1.2rem;
+    border: 1px solid #171717;
+    border-radius: .85rem;
+    background: #171717;
+    color: #fff;
+    font-size: .82rem;
+    font-weight: 700;
+    transition: transform 200ms ease, background 200ms ease, box-shadow 200ms ease;
+}
+
+.survey-submit-btn:hover {
+    transform: translateY(-2px);
+    background: #383838;
+    box-shadow: 0 8px 18px rgba(0,0,0,.12);
+}
+
+.feedback-list-section {
+    display: grid;
+    gap: 1.25rem;
+}
+
+.feedback-list-heading h3 {
+    margin: 0;
+    color: #171717;
+    font-size: 1.35rem;
+    font-weight: 750;
+    letter-spacing: -.035em;
+}
+
+#feedbackList {
+    align-items: stretch;
+    gap: 1.25rem;
+}
+
+#feedbackList > .feedback-card {
+    min-height: 205px;
+    animation: feedback-card-enter 560ms cubic-bezier(.2,.75,.25,1) both;
+    transition: transform 240ms ease, box-shadow 240ms ease, border-color 240ms ease;
+}
+
+#feedbackList > .feedback-card:hover {
+    transform: translateY(-4px);
+    border-color: #d4d4d4;
+    box-shadow: 0 16px 34px rgba(0,0,0,.065);
+}
+
+#feedbackList > .feedback-card:nth-child(3n + 2) { animation-delay: 55ms; }
+#feedbackList > .feedback-card:nth-child(3n + 3) { animation-delay: 110ms; }
+
+#feedbackList .feedback-stars {
+    margin: .15rem 0 .85rem;
+    color: #f4b82f;
+    font-size: .9rem;
+    letter-spacing: .08em;
+}
+
+#feedbackList .feedback-comment {
+    margin-top: .1rem;
+}
+
+@keyframes feedback-card-enter {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 640px) {
+    .survey-panel { padding: 1.1rem; }
+    .survey-form-footer { align-items: stretch; flex-direction: column; }
+    .survey-submit-btn { width: 100%; }
+    .survey-star-option { width: 2.45rem; height: 2.45rem; }
+    .survey-star-option span[aria-hidden="true"] { font-size: 1.8rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #feedbackList > .feedback-card,
+    .survey-star-option span[aria-hidden="true"],
+    .survey-control,
+    .survey-submit-btn { animation: none; transition: none; }
+    #feedbackList > .feedback-card:hover,
+    .survey-submit-btn:hover,
+    .survey-star-option:hover span[aria-hidden="true"] { transform: none; }
+}
