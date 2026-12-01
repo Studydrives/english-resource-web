@@ -173,3 +173,26 @@
         width: 52vw;
     }
 }
+
+
+/* A restrained Milky Way palette: warm stellar core, cool arms, dark dust. */
+.cosmic-experience[data-scene="galaxy"] {
+    background:
+        radial-gradient(ellipse at 50% 48%, rgba(184, 125, 75, .11), transparent 28%),
+        radial-gradient(ellipse at 48% 52%, rgba(74, 112, 166, .075), transparent 56%),
+        #020308;
+}
+
+.cosmic-experience[data-scene="galaxy"] .cosmic-scene::after {
+    background:
+        radial-gradient(ellipse at center,
+            rgba(232, 183, 124, .075) 0%,
+            rgba(115, 139, 190, .055) 27%,
+            rgba(104, 83, 135, .025) 48%,
+            transparent 72%);
+}
+
+.cosmic-experience[data-scene="galaxy"] .cosmic-hud {
+    border-color: rgba(177, 190, 220, .2);
+    background: linear-gradient(135deg, rgba(29, 38, 59, .78), rgba(8, 12, 24, .82));
+}

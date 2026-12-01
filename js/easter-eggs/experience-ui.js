@@ -82,6 +82,8 @@ export function createExperienceShell() {
         );
 
         fullscreenButton.type = 'button';
+        fullscreenButton.setAttribute('aria-pressed', 'false');
+        fullscreenButton.setAttribute('aria-label', 'Enter fullscreen');
 
         const exitButton = createElement(
             'button',
