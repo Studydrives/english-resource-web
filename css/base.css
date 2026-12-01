@@ -271,3 +271,46 @@ header nav button[aria-current="page"]::after {
 #page-home [role="button"] {
     cursor: pointer;
 }
+
+
+/* Subtle pointer feedback for Home headings and navigation */
+header nav button {
+    transition: color 220ms ease, transform 220ms ease;
+}
+
+@media (hover: hover) {
+    header nav button:hover {
+        color: #737373;
+    }
+
+    header nav button:not([aria-current="page"]):hover::after {
+        transform: scaleX(.35);
+    }
+
+    #page-home h2,
+    #page-home h3,
+    #page-home h4 {
+        transition: color 260ms ease, transform 260ms ease;
+    }
+
+    #page-home h2:hover,
+    #page-home h3:hover,
+    #page-home h4:hover {
+        color: #525252;
+        transform: translateY(-1px);
+    }
+
+    #page-home article h3:hover,
+    #page-home article h4:hover {
+        color: #171717;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    header nav button,
+    #page-home h2,
+    #page-home h3,
+    #page-home h4 {
+        transition: none;
+    }
+}
