@@ -319,7 +319,7 @@ function createFeaturedFeedbackCard(feedback) {
     const comment = document.createElement('p');
     comment.className =
         'feedback-comment text-sm text-neutral-700 leading-relaxed whitespace-pre-wrap';
-    comment.textContent = `“${feedback.comment}”`;
+    comment.textContent = feedback.comment;
 
     card.append(header, createRatingStars(feedback.stars), comment);
 
@@ -432,8 +432,8 @@ function renderSubmittedSurveys() {
 }
 
 function initializeFeedback() {
-    renderFeaturedFeedback();
     renderSubmittedSurveys();
+    renderFeaturedFeedback();
 
     const surveyForm = document.getElementById('surveyForm');
 
