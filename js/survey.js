@@ -68,7 +68,7 @@ function handleSurveySubmit(event) {
 
     const elements = getSurveyElements();
 
-    if (!elements.form || !elements.rating || !elements.comments) {
+    if (!elements.form || !elements.comments) {
         setSurveyStatus(
             'Không tìm thấy đầy đủ các thành phần của biểu mẫu.',
             'error'
@@ -91,12 +91,12 @@ function handleSurveySubmit(event) {
         return;
     }
 
-    const rating = elements.rating.value.trim();
+    const rating = Number(elements.form.querySelector('input[name="rating"]:checked')?.value);
     const comments = elements.comments.value.trim();
 
-    if (!rating || !comments) {
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5 || !comments) {
         setSurveyStatus(
-            'Vui lòng chọn mức đánh giá và nhập ý kiến.',
+            'Vui lòng chọn số sao và nhập cảm nhận của bạn.',
             'error'
         );
         return;
