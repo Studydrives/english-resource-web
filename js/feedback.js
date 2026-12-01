@@ -326,20 +326,6 @@ function createFeaturedFeedbackCard(feedback) {
     return card;
 }
 
-function renderFeaturedFeedback() {
-    const list = document.getElementById('featuredFeedbackList');
-
-    if (!list) {
-        return;
-    }
-
-    list.replaceChildren();
-
-    FEATURED_FEEDBACK.forEach((feedback) => {
-        list.appendChild(createFeaturedFeedbackCard(feedback));
-    });
-}
-
 function createSubmittedFeedbackCard(survey) {
     const card = document.createElement('article');
 
@@ -350,13 +336,6 @@ function createSubmittedFeedbackCard(survey) {
 
     header.className =
         'feedback-card-header flex items-center justify-between gap-3 mb-4';
-
-    const label = document.createElement('span');
-
-    label.className =
-        'feedback-rating-label text-xs font-semibold bg-neutral-100 text-neutral-700 px-3 py-1 rounded-full';
-
-    label.textContent = survey.rating;
 
     const date = document.createElement('time');
 
@@ -375,6 +354,12 @@ function createSubmittedFeedbackCard(survey) {
         'feedback-comment text-sm text-neutral-700 leading-relaxed whitespace-pre-wrap';
 
     comment.textContent = survey.comments;
+
+    const rating = Number(survey.rating) || (
+        survey.rating === 'Rất tốt' ? 5 :
+        survey.rating === 'Bình thường' ? 3 :
+        survey.rating === 'Cần cải thiện' ? 1 : 0
+    );
 
     const author = survey.author && typeof survey.author.name === 'string'
         ? document.createElement('div')
@@ -398,16 +383,16 @@ function createSubmittedFeedbackCard(survey) {
     }
 
     if (author) {
-        card.append(header, author, comment);
+        card.append(header, author, createRatingStars(rating), comment);
     } else {
-        card.append(header, comment);
+        card.append(header, createRatingStars(rating), comment);
     }
 
     return card;
 }
 
 function renderSubmittedSurveys() {
-    const list = document.getElementById('submittedFeedbackList');
+    const list = document.getElementById('feedbackList');
 
     if (!list) {
         console.warn('[Feedback] Feedback list element not found.');
@@ -421,19 +406,25 @@ function renderSubmittedSurveys() {
         new Date(a.timestamp || 0).getTime()
     ));
 
-    if (surveys.length === 0) {
-        list.appendChild(createEmptyFeedbackMessage());
-        return;
-    }
+    const fragment = document.createDocumentFragment();
 
     surveys.forEach((survey) => {
-        list.appendChild(createSubmittedFeedbackCard(survey));
+        fragment.appendChild(createSubmittedFeedbackCard(survey));
     });
+
+    FEATURED_FEEDBACK.forEach((entry) => {
+        fragment.appendChild(createFeaturedFeedbackCard(entry));
+    });
+
+    if (!surveys.length && !FEATURED_FEEDBACK.length) {
+        fragment.appendChild(createEmptyFeedbackMessage());
+    }
+
+    list.appendChild(fragment);
 }
 
 function initializeFeedback() {
     renderSubmittedSurveys();
-    renderFeaturedFeedback();
 
     const surveyForm = document.getElementById('surveyForm');
 
