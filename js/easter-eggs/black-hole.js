@@ -1,6 +1,39 @@
 import { random, createGeometry, createMaterial } from './three-utils.js';
 import { createGlow, createGlowTexture } from './three-textures.js';
 
+const LENSING_FRAGMENT_SHADER = `
+    varying vec2 vUv;
+    uniform float uTime;
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(41.1, 289.7))) * 43758.5453); }
+    float noise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
+                   mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+    }
+    void main() {
+        vec2 p = (vUv - 0.5) * 2.0;
+        float r = length(p), angle = atan(p.y, p.x);
+        const float photonRadius = 0.365;
+        if (r < photonRadius * 0.96) discard;
+        float photonRing = exp(-pow((r - photonRadius) * 42.0, 2.0)) * 2.2;
+        float thickness = 0.14 * (1.0 - abs(p.x) * 0.45);
+        float shellDistance = abs(r - (photonRadius + 0.095));
+        float archMask = exp(-pow(shellDistance / max(0.02, thickness), 2.0));
+        float verticalFactor = pow(abs(sin(angle)), 1.35);
+        float flow = noise(vec2(angle * 4.5 + uTime * 0.85, r * 18.0 - uTime * 0.5));
+        float plasmaArch = archMask * verticalFactor * (0.65 + flow * 0.75);
+        float sideDoppler = 1.0 - p.x * 0.38;
+        vec3 ringColor = vec3(1.0, 0.92, 0.78) * photonRing;
+        vec3 archColor = mix(vec3(1.0, 0.42, 0.08), vec3(1.0, 0.85, 0.55), flow) * plasmaArch * 1.45;
+        vec3 color = (ringColor + archColor) * sideDoppler;
+        float alpha = clamp((photonRing * 0.85 + plasmaArch * 0.9) * (1.0 - smoothstep(0.55, 1.0, r)), 0.0, 1.0);
+        gl_FragColor = vec4(color, alpha);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+    }
+`;
+
 const DISK_VERTEX_SHADER = `
     varying vec2 vUv;
     void main() {
@@ -106,18 +139,25 @@ const HORIZON_FRAGMENT_SHADER = `
         vec3 optical = mix(cool, warm, 0.5 + 0.5 * sin(longitude * 3.0 + uTime * 0.12));
         vec3 color = optical * (caustic * 0.52 + rim * 0.11);
         float alpha = clamp(caustic * 0.62 + rim * 0.12, 0.0, 0.7);
-        gl_FragColor = vec4(color, 1.0);
+        gl_FragColor = vec4(color, alpha);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
     }
 `;
+
+    const eventHorizon = new THREE.Mesh(
+        createGeometry(manager, new THREE.SphereGeometry(4.92, 128, 128)),
+        createMaterial(manager, new THREE.MeshBasicMaterial({ color: 0x000000, depthWrite: true }))
+    );
+    eventHorizon.renderOrder = 2;
+    group.add(eventHorizon);
 
     const coreMaterial = createMaterial(manager, new THREE.ShaderMaterial({
         vertexShader: HORIZON_VERTEX_SHADER,
         fragmentShader: HORIZON_FRAGMENT_SHADER,
         uniforms: { uTime: { value: 0 } },
         transparent: true,
-        depthWrite: true,
+        depthWrite: false,
         side: THREE.FrontSide
     }));
     const core = new THREE.Mesh(
@@ -126,6 +166,23 @@ const HORIZON_FRAGMENT_SHADER = `
     );
     core.renderOrder = 3;
     group.add(core);
+
+    const lensingMaterial = createMaterial(manager, new THREE.ShaderMaterial({
+        vertexShader: DISK_VERTEX_SHADER,
+        fragmentShader: LENSING_FRAGMENT_SHADER,
+        uniforms: { uTime: { value: 0 } },
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthTest: false,
+        depthWrite: false,
+        side: THREE.DoubleSide
+    }));
+    const lensingMesh = new THREE.Mesh(
+        createGeometry(manager, new THREE.PlaneGeometry(31, 31)),
+        lensingMaterial
+    );
+    lensingMesh.renderOrder = 1;
+    group.add(lensingMesh);
 
     const diskMaterial = createMaterial(manager, new THREE.ShaderMaterial({
         vertexShader: DISK_VERTEX_SHADER,
@@ -238,25 +295,28 @@ const HORIZON_FRAGMENT_SHADER = `
             blending: THREE.AdditiveBlending, depthWrite: false
         })));
         mist.position.y = direction * 14;
-        mist.scale.set(2.8, 22, 1);
+        mist.scale.set(5.2, 30, 1);
         group.add(mist);
         return mist;
     });
 
     scene.add(group);
     return {
-        group, core, disk, outerDisk, glow, infallingMatter, infallData,
+        group, core, eventHorizon, lensingMesh, lensingMaterial,
+        disk, outerDisk, glow, infallingMatter, infallData,
         infallPositions, jets, jetData, jetPositions, jetMist
     };
 }
 
 export function updateBlackHole(blackHole, delta, elapsed, camera) {
-    const { core, disk, outerDisk, infallData, infallPositions, infallingMatter, jetData, jetPositions, jets, jetMist, glow } = blackHole;
+    const { core, lensingMesh, lensingMaterial, disk, outerDisk, infallData, infallPositions, infallingMatter, jetData, jetPositions, jets, jetMist, glow } = blackHole;
     for (const material of [disk.material, outerDisk.material]) {
         material.uniforms.uTime.value = elapsed;
         material.uniforms.uCameraDirection.value.copy(camera.position).normalize();
     }
     core.material.uniforms.uTime.value = elapsed;
+    lensingMaterial.uniforms.uTime.value = elapsed;
+    lensingMesh.quaternion.copy(camera.quaternion);
 
     for (let i = 0; i < infallData.length / 3; i += 1) {
         const offset = i * 3;
@@ -285,7 +345,7 @@ export function updateBlackHole(blackHole, delta, elapsed, camera) {
         const height = 5.1 + progress * 23;
         const envelope = Math.pow(progress, 0.72);
         const turbulentAngle = jetData[d + 2] + elapsed * 0.2 + Math.sin(elapsed * 1.7 + jetData[d + 4]) * 0.38;
-        const radius = (0.035 + envelope * 0.95) * jetData[d + 3] * (0.55 + 0.45 * Math.sin(progress * 17 + jetData[d + 4]));
+        const radius = (0.035 + envelope * 1.35) * jetData[d + 3] * (0.55 + 0.45 * Math.sin(progress * 17 + jetData[d + 4]));
         jetPositions[o] = Math.cos(turbulentAngle) * radius;
         jetPositions[o + 1] = direction * height;
         jetPositions[o + 2] = Math.sin(turbulentAngle) * radius;
