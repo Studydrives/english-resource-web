@@ -353,3 +353,32 @@
         transition-duration: .01ms !important;
     }
 }
+
+
+/* Keep scene metadata in a real, readable side information panel. */
+.cosmic-hud .cosmic-scene-label,
+.cosmic-hud .cosmic-scene-hint {
+    position: static;
+    inset: auto;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    width: auto;
+    max-width: none;
+    padding: 0;
+    transform: none;
+    text-align: left;
+    line-height: 1.55;
+}
+
+.cosmic-hud .cosmic-scene-label {
+    color: rgba(190, 203, 255, .76);
+    font-size: 9px;
+    letter-spacing: .16em;
+}
+
+.cosmic-hud .cosmic-scene-hint {
+    color: rgba(225, 231, 255, .68);
+    font-size: 11px;
+    letter-spacing: .015em;
+}

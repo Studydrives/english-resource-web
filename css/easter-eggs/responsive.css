@@ -548,3 +548,46 @@ body.cosmic-experience-open::before {
         background: rgba(8, 12, 27, .96);
     }
 }
+
+
+/* The same viewport-filling layout is used for native and CSS fallback fullscreen. */
+.cosmic-experience:fullscreen,
+.cosmic-experience.is-fullscreen {
+    position: fixed !important;
+    inset: 0 !important;
+    top: 0 !important;
+    left: 0 !important;
+    width: 100vw !important;
+    height: 100vh !important;
+    height: 100dvh !important;
+    min-height: 0 !important;
+    max-width: none !important;
+    max-height: none !important;
+    transform: none !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+}
+
+.cosmic-experience:fullscreen .cosmic-scene,
+.cosmic-experience.is-fullscreen .cosmic-scene {
+    position: absolute;
+    inset: 0;
+}
+
+.cosmic-experience.is-fullscreen .cosmic-hud {
+    left: clamp(24px, 3vw, 52px);
+    bottom: clamp(24px, 4vh, 48px);
+}
+
+.cosmic-experience.is-fullscreen .cosmic-controls {
+    bottom: clamp(24px, 4vh, 48px);
+}
+
+
+/* Keep the mobile information card clear of the taller wrapped control dock. */
+@media (max-width: 768px) and (orientation: portrait) {
+    .cosmic-experience .cosmic-hud {
+        bottom: calc(170px + env(safe-area-inset-bottom));
+    }
+}

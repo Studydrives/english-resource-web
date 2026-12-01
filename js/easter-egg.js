@@ -108,9 +108,9 @@ const CONFIG = {
             hint: 'Drag to explore · Scroll to zoom'
         },
         galaxy: {
-            title: 'The Spiral Galaxy',
-            description: '55,000 stars forming a luminous spiral across deep space.',
-            label: '02 / SPIRAL GALAXY',
+            title: 'The Milky Way Galaxy',
+            description: 'A barred spiral galaxy shaped by layered star fields, interstellar dust lanes and luminous star-forming regions.',
+            label: '02 / MILKY WAY GALAXY',
             hint: 'Drag to rotate · Scroll to zoom'
         },
         'black-hole': {
@@ -158,7 +158,8 @@ const CONFIG = {
         }
 
         active.shell.overlay.classList.remove(
-            'is-visible'
+            'is-visible',
+            'is-fullscreen'
         );
 
         document.body.classList.remove(
@@ -226,6 +227,7 @@ const CONFIG = {
 
         let experience = null;
         let closed = false;
+        let fallbackFullscreen = false;
 
         const modalListeners = [];
 
@@ -291,6 +293,41 @@ const CONFIG = {
             experience = null;
         }
 
+        function syncFullscreenState() {
+            const isFullscreen =
+                document.fullscreenElement === shell.overlay ||
+                fallbackFullscreen;
+
+            shell.overlay.classList.toggle('is-fullscreen', isFullscreen);
+            shell.fullscreenButton.textContent = isFullscreen
+                ? 'Exit fullscreen'
+                : 'Fullscreen';
+            shell.fullscreenButton.setAttribute(
+                'aria-pressed',
+                String(isFullscreen)
+            );
+            shell.fullscreenButton.setAttribute(
+                'aria-label',
+                isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'
+            );
+
+            if (experience && !experience.disposed) {
+                requestAnimationFrame(() => experience?.resize());
+            }
+        }
+
+        addModalListener(document, 'fullscreenchange', () => {
+            if (document.fullscreenElement) {
+                fallbackFullscreen = false;
+            }
+            syncFullscreenState();
+        });
+
+        addModalListener(document, 'fullscreenerror', () => {
+            fallbackFullscreen = false;
+            syncFullscreenState();
+        });
+
         state.active = {
             id: experienceId,
             shell,
@@ -321,21 +358,34 @@ const CONFIG = {
                 if (closed) {
                     return;
                 }
-        
+
                 try {
-                    if (
-                        document.fullscreenElement ===
-                        shell.overlay
-                    ) {
+                    if (document.fullscreenElement === shell.overlay) {
                         await document.exitFullscreen();
+                        return;
+                    }
+
+                    if (fallbackFullscreen) {
+                        fallbackFullscreen = false;
+                        syncFullscreenState();
+                        return;
+                    }
+
+                    if (typeof shell.overlay.requestFullscreen === 'function') {
+                        await shell.overlay.requestFullscreen({
+                            navigationUI: 'hide'
+                        });
                     } else {
-                        await shell.overlay.requestFullscreen?.();
+                        fallbackFullscreen = true;
+                        syncFullscreenState();
                     }
                 } catch (error) {
                     console.warn(
                         '[Cosmic] Fullscreen unavailable:',
                         error
                     );
+                    shell.fullscreenButton.textContent = 'Fullscreen unavailable';
+                    shell.fullscreenButton.setAttribute('aria-pressed', 'false');
                 }
             }
         );
