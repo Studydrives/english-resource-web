@@ -2,11 +2,7 @@
 
 /**
  * HUFLIT English Hub
- * Survey form handling
- *
- * Temporary storage:
- * Survey submissions are stored locally in the current browser.
- * Online synchronization will be implemented separately.
+ * Handles survey submissions stored in the current browser.
  */
 
 const SURVEY_STORAGE_KEY = 'huflit_english_hub_surveys';
@@ -110,7 +106,7 @@ function handleSurveySubmit(event) {
         elements.form.reset();
 
         setSurveyStatus(
-            'Cảm ơn bạn! Đánh giá đã được lưu trên trình duyệt này. Dữ liệu hiện chưa được đồng bộ lên máy chủ.',
+            'Cảm ơn bạn! Ý kiến của bạn đã được ghi nhận.',
             'success'
         );
     } catch (error) {
