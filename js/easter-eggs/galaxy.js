@@ -155,9 +155,9 @@ function createStellarDisk(THREE, manager, world, count) {
                 y: gaussian() * (0.24 + radius * 0.014) * pointSpread,
                 z: Math.sin(angle) * radius
             };
-            color = armDistance < 3.2 ? randomColor(coolStars) : randomColor(warmStars);
-            size = random(0.16, 0.68);
-            brightness = random(0.38, 0.82);
+            color = armDistance < 3.2 || Math.random() < 0.28 ? randomColor(coolStars) : randomColor(warmStars);
+            size = random(0.22, 0.82);
+            brightness = random(0.48, 0.92);
         } else {
             const radius = INNER_RADIUS + Math.sqrt(Math.random()) * (OUTER_RADIUS - INNER_RADIUS);
             const angle = random(0, TAU);
@@ -252,6 +252,55 @@ function createDustClouds(THREE, manager, world) {
     return clouds;
 }
 
+function createInterarmDustClouds(THREE, manager, world) {
+    const texture = createDustTexture(THREE, manager);
+    const clouds = [];
+    const palette = [0x536783, 0x665a78, 0x536d78, 0x77657b];
+
+    for (let i = 0; i < 42; i += 1) {
+        const radius = random(9, 41);
+        let angle = random(0, TAU);
+        let armDistance = 0;
+
+        for (let attempt = 0; attempt < 18; attempt += 1) {
+            angle = random(0, TAU);
+            armDistance = Infinity;
+
+            for (let arm = 0; arm < ARM_COUNT; arm += 1) {
+                const delta = Math.atan2(
+                    Math.sin(angle - spiralAngle(arm, radius)),
+                    Math.cos(angle - spiralAngle(arm, radius))
+                );
+                armDistance = Math.min(armDistance, Math.abs(delta) * radius);
+            }
+
+            if (armDistance > 2.8) break;
+        }
+
+        const sprite = new THREE.Sprite(createMaterial(manager, new THREE.SpriteMaterial({
+            map: texture,
+            color: pick(palette),
+            transparent: true,
+            opacity: random(0.045, 0.105),
+            depthWrite: false,
+            blending: THREE.NormalBlending
+        })));
+
+        sprite.position.set(
+            Math.cos(angle) * radius,
+            gaussian() * (0.08 + radius * 0.004),
+            Math.sin(angle) * radius
+        );
+        const size = random(4.2, 8.4);
+        sprite.scale.set(size * random(1.35, 2.1), size * random(0.42, 0.78), 1);
+        sprite.material.rotation = angle + Math.PI / 2 + random(-0.7, 0.7);
+        sprite.renderOrder = 2;
+        world.add(sprite);
+        clouds.push(sprite);
+    }
+
+    return clouds;
+}
 function createStarFormingRegions(THREE, manager, world) {
     const textures = [
         createNebulaTexture(THREE, manager, '#f5a1c8', '#b6a0ff'),
@@ -315,6 +364,7 @@ export function createGalaxy(THREE, manager, world, CONFIG) {
     const particles = createStellarDisk(THREE, manager, world, count);
     const armDust = createDustLanes(THREE, manager, world);
     const dustClouds = createDustClouds(THREE, manager, world);
+    const interarmDustClouds = createInterarmDustClouds(THREE, manager, world);
     const starFormingRegions = createStarFormingRegions(THREE, manager, world);
     const halo = createStellarHalo(THREE, manager, world);
 
@@ -338,6 +388,7 @@ export function createGalaxy(THREE, manager, world, CONFIG) {
         innerGlow,
         armDust,
         dustClouds,
+        interarmDustClouds,
         starFormingRegions,
         halo
     };
