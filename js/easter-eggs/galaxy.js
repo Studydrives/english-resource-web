@@ -50,7 +50,7 @@ function createStarField(THREE, manager, world, positions, colors, sizes, opacit
 }
 
 export function createGalaxy(THREE, manager, world, CONFIG) {
-    const count = Math.min(65000, Math.max(32000, Number(CONFIG.galaxyParticles) || 52000));
+    const count = Math.min(200000, Math.max(32000, Number(CONFIG.galaxyParticles) || 200000));
     const bulgeCount = Math.floor(count * 0.28);
     const haloCount = Math.floor(count * 0.12);
     const positions = new Float32Array(count * 3);
@@ -98,11 +98,12 @@ export function createGalaxy(THREE, manager, world, CONFIG) {
         createGeometry(manager, new THREE.SphereGeometry(1, 64, 64)),
         createMaterial(manager, new THREE.MeshBasicMaterial({ color: 0xffe8c9 }))
     );
-    core.scale.set(3.8, 2.35, 3.8);
+    core.scale.setScalar(3.4);
     world.add(core);
-    const coreGlow = createGlow(THREE, manager, '#ffc98c', 17, 0.42);
-    const innerGlow = createGlow(THREE, manager, '#fff0d8', 7.5, 0.56);
-    world.add(coreGlow, innerGlow);
+    const outerGlow = createGlow(THREE, manager, '#ff9f62', 34, 0.32);
+    const coreGlow = createGlow(THREE, manager, '#ffc98c', 22, 0.62);
+    const innerGlow = createGlow(THREE, manager, '#fff4df', 9.5, 0.82);
+    world.add(outerGlow, coreGlow, innerGlow);
 
     // Dense, dark interstellar dust follows the leading edges of the spiral arms.
     const dustCount = 14500, dustPositions = new Float32Array(dustCount * 3);
@@ -152,7 +153,7 @@ export function createGalaxy(THREE, manager, world, CONFIG) {
         world.add(sprite); starFormingRegions.push(sprite);
     }
 
-    const haloPositions = new Float32Array(4200 * 3), haloColors = new Float32Array(1800 * 3);
+    const haloPositions = new Float32Array(4200 * 3), haloColors = new Float32Array(4200 * 3);
     for (let i = 0; i < 4200; i += 1) {
         const o = i * 3, r = random(38, 76), a = random(0, TAU), c = new THREE.Color('#8299c2'), v = random(0.12, 0.42);
         haloPositions[o] = Math.cos(a) * r; haloPositions[o + 1] = random(-20, 20); haloPositions[o + 2] = Math.sin(a) * r;
@@ -165,5 +166,5 @@ export function createGalaxy(THREE, manager, world, CONFIG) {
         size: 0.15, vertexColors: true, transparent: true, opacity: 0.5, depthWrite: false, sizeAttenuation: true
     })));
     world.add(halo);
-    return { particles, core, coreGlow, innerGlow, armDust, dustClouds, starFormingRegions, halo };
+    return { particles, core, outerGlow, coreGlow, innerGlow, armDust, dustClouds, starFormingRegions, halo };
 }
