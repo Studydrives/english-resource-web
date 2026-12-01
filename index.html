@@ -45,6 +45,7 @@
     <link rel="stylesheet" href="./css/chatbot.css">
     <link rel="stylesheet" href="./css/sections.css">
     <link rel="stylesheet" href="./css/easter-egg.css">
+    <link rel="stylesheet" href="./css/student-auth.css">
 </head>
 
 <body class="bg-white text-neutral-900 font-sans antialiased selection:bg-black selection:text-white flex flex-col min-h-screen">
@@ -113,8 +114,35 @@
                     </button>
                 </nav>
 
+                <div class="student-account-area" id="studentAccountArea">
+                    <button
+                        type="button"
+                        id="studentLoginButton"
+                        class="student-login-button"
+                        aria-haspopup="dialog"
+                        aria-controls="studentAuthModal"
+                    >
+                        <i class="fa-solid fa-user-graduate" aria-hidden="true"></i>
+                        <span>Đăng nhập</span>
+                    </button>
+
+                    <div class="student-profile-area" id="studentProfileArea" hidden>
+                        <div class="student-profile-identity">
+                            <span class="student-avatar" id="studentAvatar" aria-hidden="true">SV</span>
+                            <span class="student-profile-copy">
+                                <strong class="student-profile-name" id="studentDisplayName"></strong>
+                                <small class="student-profile-meta" id="studentDisplayMeta"></small>
+                            </span>
+                        </div>
+                        <button type="button" id="studentLogoutButton" class="student-logout-button">
+                            <i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i>
+                            <span>Đăng xuất</span>
+                        </button>
+                    </div>
+                </div>
+
             </div>
-        </header>
+        </header
 
         <main class="flex-1">
 
@@ -906,12 +934,6 @@
                                 Gửi Khảo Sát / Submit Survey
                             </button>
 
-                            <p class="text-xs text-neutral-500">
-                                Không chia sẻ mật khẩu, thông tin đăng nhập hoặc dữ liệu cá nhân nhạy cảm.
-                            </p>
-                            <p class="text-xs text-neutral-500">
-                                Đánh giá được lưu trên trình duyệt hiện tại và chưa được đồng bộ lên máy chủ.
-                            </p>
 
                         </form>
 
@@ -924,6 +946,26 @@
 
                     </div>
                 </div>
+
+
+                <section class="mb-12" aria-labelledby="featured-feedback-heading">
+                    <div class="mb-6">
+                        <h3
+                            id="featured-feedback-heading"
+                            class="text-xl font-bold tracking-tight"
+                        >
+                            Cảm nhận từ người học / Learner Feedback
+                        </h3>
+                        <p class="text-sm text-neutral-500 mt-2">
+                            Những chia sẻ về quá trình học tập và trải nghiệm sử dụng nền tảng.
+                        </p>
+                    </div>
+
+                    <div
+                        class="feedback-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
+                        id="featuredFeedbackList"
+                    ></div>
+                </section>
 
                 <section aria-labelledby="feedback-heading">
                     <div class="mb-6">
@@ -944,6 +986,124 @@
             </section>
 
         </main>
+
+
+        <!-- STUDENT ACCOUNT MODAL -->
+        <div
+            id="studentAuthModal"
+            class="student-auth-overlay"
+            hidden
+            aria-hidden="true"
+        >
+            <section
+                class="student-auth-dialog"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="studentAuthTitle"
+            >
+                <button
+                    type="button"
+                    id="closeStudentAuth"
+                    class="student-auth-close"
+                    aria-label="Đóng cửa sổ đăng nhập"
+                >
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+
+                <div class="student-auth-eyebrow">
+                    <i class="fa-solid fa-graduation-cap" aria-hidden="true"></i>
+                    HUFLIT STUDENT PROFILE
+                </div>
+
+                <div id="studentLoginStep" class="student-auth-step">
+                    <h2 id="studentAuthTitle" class="student-auth-title">Đăng nhập sinh viên</h2>
+                    <p class="student-auth-description">
+                        Nhập mã sinh viên và chọn ngành học để cá nhân hóa trải nghiệm học tập.
+                    </p>
+
+                    <form id="studentLoginForm" class="student-auth-form">
+                        <div class="student-auth-field">
+                            <label for="studentId">Mã sinh viên</label>
+                            <input
+                                type="text"
+                                id="studentId"
+                                name="studentId"
+                                required
+                                maxlength="10"
+                                minlength="10"
+                                pattern="(18|19|2[0-6])DH[0-9]{6}"
+                                autocomplete="off"
+                                autocapitalize="characters"
+                                placeholder="23DH123456"
+                                title="Mã sinh viên có dạng YYDHXXXXXX, YY từ 18 đến 26."
+                            >
+                            <small class="student-auth-hint">
+                                Định dạng: (18–26)DH(123456), gồm 2 số khóa, DH và 6 chữ số.
+                            </small>
+                        </div>
+
+                        <div class="student-auth-field">
+                            <label for="studentMajor">Ngành học</label>
+                            <select id="studentMajor" name="major" required>
+                                <option value="">Chọn ngành học</option>
+                                <option>Ngôn ngữ Anh</option>
+                                <option>Ngôn ngữ Trung Quốc</option>
+                                <option>Ngôn ngữ Nhật Bản</option>
+                                <option>Ngôn ngữ Hàn Quốc</option>
+                                <option>Công nghệ thông tin</option>
+                                <option>Quản trị kinh doanh</option>
+                                <option>Marketing</option>
+                                <option>Kinh doanh quốc tế</option>
+                                <option>Tài chính - Ngân hàng</option>
+                                <option>Kế toán</option>
+                                <option>Luật kinh tế</option>
+                                <option>Quan hệ quốc tế</option>
+                                <option>Đông phương học</option>
+                                <option>Du lịch</option>
+                                <option>Quản trị khách sạn</option>
+                                <option>Truyền thông đa phương tiện</option>
+                                <option>Tâm lý học</option>
+                            </select>
+                        </div>
+
+                        <button type="submit" class="student-auth-submit">
+                            Tiếp tục
+                            <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                        </button>
+                    </form>
+                </div>
+
+                <div id="studentNameStep" class="student-auth-step" hidden>
+                    <h2 class="student-auth-title">Chọn tên hiển thị</h2>
+                    <p class="student-auth-description">
+                        Tên này sẽ xuất hiện trên hồ sơ và các đánh giá bạn gửi.
+                    </p>
+
+                    <form id="studentNameForm" class="student-auth-form">
+                        <div class="student-auth-field">
+                            <label for="studentName">Tên hiển thị</label>
+                            <input
+                                type="text"
+                                id="studentName"
+                                name="displayName"
+                                required
+                                minlength="2"
+                                maxlength="40"
+                                autocomplete="nickname"
+                                placeholder="Ví dụ: Minh Anh"
+                            >
+                        </div>
+
+                        <button type="submit" class="student-auth-submit">
+                            Hoàn tất đăng nhập
+                            <i class="fa-solid fa-check" aria-hidden="true"></i>
+                        </button>
+                    </form>
+                </div>
+
+                <p id="studentAuthStatus" class="student-auth-status" role="status" aria-live="polite"></p>
+            </section>
+        </div>
 
         <!-- FOOTER -->
         <footer class="border-t border-neutral-200 bg-neutral-50 py-8 text-center text-sm text-neutral-500">
@@ -1134,6 +1294,7 @@
     <script src="./js/search.js" defer></script>
     <script src="./js/document-viewer.js" defer></script>
     <script src="./js/quiz.js" defer></script>
+    <script src="./js/student-auth.js" defer></script>
     <script src="./js/survey.js" defer></script>
     <script src="./js/feedback.js" defer></script>
     <script type="module" src="./js/chatbot.js"></script>

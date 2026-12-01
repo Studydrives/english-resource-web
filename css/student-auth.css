@@ -1,0 +1,347 @@
+/* Student account and authentication modal */
+
+.student-account-area {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex: 0 0 auto;
+    min-width: 0;
+}
+
+.student-login-button,
+.student-logout-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: .55rem;
+    min-height: 40px;
+    padding: .6rem .95rem;
+    border: 1px solid #171717;
+    border-radius: .8rem;
+    background: #171717;
+    color: #fff;
+    font-size: .78rem;
+    font-weight: 650;
+    transition: background 180ms ease, color 180ms ease, border-color 180ms ease;
+}
+
+.student-login-button:hover,
+.student-logout-button:hover {
+    border-color: #404040;
+    background: #404040;
+}
+
+.student-profile-area {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    min-width: 0;
+}
+
+.student-profile-identity {
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    min-width: 0;
+}
+
+.student-avatar {
+    display: grid;
+    width: 2.35rem;
+    height: 2.35rem;
+    flex: 0 0 auto;
+    place-items: center;
+    border: 1px solid #e5e5e5;
+    border-radius: 50%;
+    background: #f5f5f5;
+    color: #171717;
+    font-size: .75rem;
+    font-weight: 750;
+}
+
+.student-profile-copy {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: .15rem;
+}
+
+.student-profile-name {
+    overflow: hidden;
+    max-width: 9rem;
+    color: #171717;
+    font-size: .78rem;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.student-profile-meta {
+    overflow: hidden;
+    max-width: 10rem;
+    color: #737373;
+    font-size: .64rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.student-logout-button {
+    min-height: 34px;
+    padding: .45rem .65rem;
+    border-color: #e5e5e5;
+    background: #fff;
+    color: #525252;
+    font-size: .68rem;
+}
+
+.student-logout-button:hover {
+    border-color: #171717;
+    background: #171717;
+    color: #fff;
+}
+
+.student-auth-overlay[hidden],
+.student-profile-area[hidden],
+.student-login-button[hidden],
+.student-auth-step[hidden] {
+    display: none !important;
+}
+
+.student-auth-overlay {
+    position: fixed;
+    z-index: 100;
+    inset: 0;
+    display: grid;
+    overflow-y: auto;
+    place-items: center;
+    padding: 1.25rem;
+    background: rgba(10, 10, 10, .58);
+    backdrop-filter: blur(8px);
+}
+
+.student-auth-dialog {
+    position: relative;
+    width: min(100%, 440px);
+    padding: clamp(1.5rem, 5vw, 2.25rem);
+    border: 1px solid rgba(255,255,255,.65);
+    border-radius: 1.5rem;
+    background: #fff;
+    box-shadow: 0 30px 90px rgba(0,0,0,.2);
+    animation: student-auth-enter 220ms ease both;
+}
+
+.student-auth-close {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    display: grid;
+    width: 2.25rem;
+    height: 2.25rem;
+    place-items: center;
+    border-radius: .7rem;
+    color: #737373;
+    transition: background 180ms ease, color 180ms ease;
+}
+
+.student-auth-close:hover {
+    background: #f5f5f5;
+    color: #171717;
+}
+
+.student-auth-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    margin-bottom: .8rem;
+    color: #737373;
+    font-size: .65rem;
+    font-weight: 750;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+}
+
+.student-auth-title {
+    margin: 0;
+    color: #171717;
+    font-size: 1.55rem;
+    font-weight: 800;
+    letter-spacing: -.045em;
+}
+
+.student-auth-description {
+    margin: .6rem 0 1.5rem;
+    color: #737373;
+    font-size: .82rem;
+    line-height: 1.65;
+}
+
+.student-auth-form {
+    display: grid;
+    gap: 1rem;
+}
+
+.student-auth-field {
+    display: grid;
+    gap: .45rem;
+}
+
+.student-auth-field label {
+    color: #404040;
+    font-size: .72rem;
+    font-weight: 700;
+}
+
+.student-auth-field input,
+.student-auth-field select {
+    width: 100%;
+    min-height: 47px;
+    padding: .75rem .9rem;
+    border: 1px solid #e5e5e5;
+    border-radius: .85rem;
+    outline: none;
+    background: #fafafa;
+    color: #171717;
+    font: inherit;
+    font-size: .85rem;
+    transition: border-color 180ms ease, box-shadow 180ms ease, background 180ms ease;
+}
+
+.student-auth-field input:focus,
+.student-auth-field select:focus {
+    border-color: #171717;
+    background: #fff;
+    box-shadow: 0 0 0 3px rgba(23,23,23,.08);
+}
+
+.student-auth-hint {
+    color: #a3a3a3;
+    font-size: .68rem;
+    line-height: 1.5;
+}
+
+.student-auth-submit {
+    display: inline-flex;
+    min-height: 48px;
+    align-items: center;
+    justify-content: center;
+    gap: .6rem;
+    margin-top: .25rem;
+    padding: .8rem 1rem;
+    border-radius: .85rem;
+    background: #171717;
+    color: #fff;
+    font-size: .82rem;
+    font-weight: 700;
+    transition: background 180ms ease, transform 180ms ease;
+}
+
+.student-auth-submit:hover {
+    transform: translateY(-1px);
+    background: #404040;
+}
+
+.student-auth-status {
+    min-height: 1.2rem;
+    margin: 1rem 0 0;
+    color: #737373;
+    font-size: .74rem;
+    line-height: 1.55;
+}
+
+.student-auth-status[data-state="error"] {
+    color: #b91c1c;
+}
+
+.student-auth-status[data-state="success"] {
+    color: #15803d;
+}
+
+body.student-auth-open {
+    overflow: hidden;
+}
+
+.feedback-card-featured {
+    min-height: 225px;
+    gap: .85rem;
+    transition: transform 220ms ease, border-color 220ms ease, box-shadow 220ms ease;
+}
+
+.feedback-card-featured:hover {
+    transform: translateY(-3px);
+    border-color: #d4d4d4;
+    box-shadow: 0 16px 35px rgba(0,0,0,.055);
+}
+
+.feedback-featured-identity {
+    display: grid;
+    gap: .1rem;
+}
+
+.feedback-submitted-author {
+    padding-bottom: .8rem;
+    border-bottom: 1px solid #f5f5f5;
+}
+
+@keyframes student-auth-enter {
+    from {
+        opacity: 0;
+        transform: translateY(10px) scale(.985);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@media (max-width: 1100px) {
+    .student-profile-meta {
+        max-width: 7rem;
+    }
+
+    .student-profile-name {
+        max-width: 7rem;
+    }
+}
+
+@media (max-width: 767px) {
+    .student-account-area {
+        margin-left: auto;
+    }
+
+    .student-profile-copy {
+        display: none;
+    }
+
+    .student-profile-area {
+        gap: .4rem;
+    }
+
+    .student-logout-button {
+        min-height: 32px;
+        padding-inline: .55rem;
+    }
+
+    .student-login-button {
+        min-height: 36px;
+        padding-inline: .7rem;
+        font-size: .7rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .student-auth-dialog {
+        animation: none;
+    }
+
+    .feedback-card-featured,
+    .student-login-button,
+    .student-logout-button {
+        transition: none;
+    }
+
+    .feedback-card-featured:hover,
+    .student-auth-submit:hover {
+        transform: none;
+    }
+}
