@@ -29,6 +29,21 @@ function getStudentProfile() {
             return null;
         }
 
+        const studentYear = calculateStudentYear(profile.studentId);
+
+        if (studentYear === null) {
+            return null;
+        }
+
+        profile.studentYear = studentYear;
+        profile.yearLabel = `Sinh viên năm ${studentYear}`;
+
+        try {
+            localStorage.setItem(STUDENT_PROFILE_STORAGE_KEY, JSON.stringify(profile));
+        } catch (storageError) {
+            console.warn('[StudentAuth] Unable to refresh stored student year:', storageError);
+        }
+
         return profile;
     } catch (error) {
         console.error('[StudentAuth] Unable to read student profile:', error);
@@ -45,7 +60,7 @@ function calculateStudentYear(studentId) {
 
     const admissionYear = 2000 + Number(match[1]);
 
-    return Math.max(1, new Date().getFullYear() - admissionYear + 1);
+    return Math.max(1, new Date().getFullYear() - admissionYear);
 }
 
 function getStudentElements() {
