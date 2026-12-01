@@ -76,6 +76,17 @@ function handleSurveySubmit(event) {
         return;
     }
 
+    const studentProfile = window.StudentAuth?.getProfile();
+
+    if (!studentProfile) {
+        setSurveyStatus(
+            'Vui lòng đăng nhập và đặt tên hiển thị trước khi gửi đánh giá.',
+            'error'
+        );
+        window.StudentAuth?.openModal();
+        return;
+    }
+
     if (!elements.form.reportValidity()) {
         return;
     }
@@ -97,6 +108,11 @@ function handleSurveySubmit(event) {
             : `survey-${Date.now()}-${Math.random().toString(16).slice(2)}`,
         rating,
         comments,
+        author: {
+            name: studentProfile.displayName,
+            major: studentProfile.major,
+            year: studentProfile.yearLabel
+        },
         timestamp: new Date().toISOString()
     };
 
