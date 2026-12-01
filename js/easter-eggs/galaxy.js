@@ -182,6 +182,50 @@ function createStellarDisk(THREE, manager, world, count) {
     return createStarField(THREE, manager, world, positions, colors, sizes, 0.92, 2);
 }
 
+function createInterarmStarField(THREE, manager, world) {
+    const count = 42000;
+    const positions = new Float32Array(count * 3);
+    const colors = new Float32Array(count * 3);
+    const sizes = new Float32Array(count);
+    const palette = [
+        '#d9e7ff', '#b8d7ff', '#9dc8f5',
+        '#c9b8ff', '#e0c5ff', '#f0b9d5',
+        '#f4c6a2', '#ffe0b5', '#a9d9d5'
+    ].map(value => new THREE.Color(value));
+
+    for (let i = 0; i < count; i += 1) {
+        const offset = i * 3;
+        let radius = 0;
+        let angle = 0;
+        let armDistance = 0;
+
+        for (let attempt = 0; attempt < 16; attempt += 1) {
+            radius = 8.5 + Math.sqrt(Math.random()) * 33.5;
+            angle = random(0, TAU);
+            armDistance = Infinity;
+
+            for (let arm = 0; arm < ARM_COUNT; arm += 1) {
+                const delta = Math.atan2(
+                    Math.sin(angle - spiralAngle(arm, radius)),
+                    Math.cos(angle - spiralAngle(arm, radius))
+                );
+                armDistance = Math.min(armDistance, Math.abs(delta) * radius);
+            }
+
+            if (armDistance > 2.6) break;
+        }
+
+        const color = pick(palette);
+        const radialFade = 1 - Math.pow(Math.max(0, radius / 49), 1.7) * 0.48;
+        positions[offset] = Math.cos(angle) * radius;
+        positions[offset + 1] = gaussian() * (0.2 + radius * 0.012);
+        positions[offset + 2] = Math.sin(angle) * radius;
+        writeColor(colors, offset, color, random(0.42, 0.88) * radialFade);
+        sizes[i] = random(0.16, 0.62);
+    }
+
+    return createStarField(THREE, manager, world, positions, colors, sizes, 0.76, 2);
+}
 function createDustLanes(THREE, manager, world) {
     const count = 12500;
     const positions = new Float32Array(count * 3);
@@ -255,9 +299,9 @@ function createDustClouds(THREE, manager, world) {
 function createInterarmDustClouds(THREE, manager, world) {
     const texture = createDustTexture(THREE, manager);
     const clouds = [];
-    const palette = [0x536783, 0x665a78, 0x536d78, 0x77657b];
+    const palette = [0x6689b8, 0x8a70aa, 0x598e9a, 0x9a6e91, 0xa68a69, 0x7188a5];
 
-    for (let i = 0; i < 42; i += 1) {
+    for (let i = 0; i < 76; i += 1) {
         const radius = random(9, 41);
         let angle = random(0, TAU);
         let armDistance = 0;
@@ -281,7 +325,7 @@ function createInterarmDustClouds(THREE, manager, world) {
             map: texture,
             color: pick(palette),
             transparent: true,
-            opacity: random(0.045, 0.105),
+            opacity: random(0.035, 0.085),
             depthWrite: false,
             blending: THREE.NormalBlending
         })));
@@ -291,7 +335,7 @@ function createInterarmDustClouds(THREE, manager, world) {
             gaussian() * (0.08 + radius * 0.004),
             Math.sin(angle) * radius
         );
-        const size = random(4.2, 8.4);
+        const size = random(4.8, 9.6);
         sprite.scale.set(size * random(1.35, 2.1), size * random(0.42, 0.78), 1);
         sprite.material.rotation = angle + Math.PI / 2 + random(-0.7, 0.7);
         sprite.renderOrder = 2;
@@ -301,6 +345,7 @@ function createInterarmDustClouds(THREE, manager, world) {
 
     return clouds;
 }
+
 function createStarFormingRegions(THREE, manager, world) {
     const textures = [
         createNebulaTexture(THREE, manager, '#f5a1c8', '#b6a0ff'),
@@ -362,6 +407,7 @@ export function createGalaxy(THREE, manager, world, CONFIG) {
     const count = Math.min(200000, Math.max(32000, Number(CONFIG.galaxyParticles) || 200000));
 
     const particles = createStellarDisk(THREE, manager, world, count);
+    const interarmStars = createInterarmStarField(THREE, manager, world);
     const armDust = createDustLanes(THREE, manager, world);
     const dustClouds = createDustClouds(THREE, manager, world);
     const interarmDustClouds = createInterarmDustClouds(THREE, manager, world);
@@ -382,6 +428,7 @@ export function createGalaxy(THREE, manager, world, CONFIG) {
 
     return {
         particles,
+        interarmStars,
         core,
         outerGlow,
         coreGlow,
