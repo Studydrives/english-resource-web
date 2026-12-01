@@ -258,3 +258,16 @@ header nav button[aria-current="page"]::after {
     }
 }
 
+
+
+/* Keep non-interactive Home text from showing a text caret */
+#page-home,
+#page-home * {
+    cursor: default;
+}
+
+#page-home a,
+#page-home button,
+#page-home [role="button"] {
+    cursor: pointer;
+}
