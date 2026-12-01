@@ -229,7 +229,12 @@ function getSubmittedSurveys() {
         return surveys.filter((survey) => (
             survey &&
             typeof survey === 'object' &&
-            typeof survey.rating === 'string' &&
+            (typeof survey.rating === 'string' || (
+                typeof survey.rating === 'number' &&
+                Number.isFinite(survey.rating) &&
+                survey.rating >= 1 &&
+                survey.rating <= 5
+            )) &&
             typeof survey.comments === 'string'
         ));
     } catch (error) {
@@ -346,7 +351,7 @@ function createSubmittedFeedbackCard(survey) {
         date.dateTime = survey.timestamp;
     }
 
-    header.append(label, date);
+    header.append(date);
 
     const comment = document.createElement('p');
 
